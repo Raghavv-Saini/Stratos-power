@@ -1,0 +1,8 @@
+# Components Directory
+
+This directory contains reusable React components for the Stratos Power application.
+
+## Structure
+- UI components (buttons, inputs, cards, etc.)
+- Feature-specific components (location selector, energy dashboard, etc.)
+- Layout components (navigation, headers, footers)

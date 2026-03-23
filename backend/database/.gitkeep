@@ -1,0 +1,8 @@
+# Database
+
+Database connection and data access layer.
+
+## Files to create:
+- db.go - Database connection and setup
+- location_repository.go - Location data access
+- cache_repository.go - API cache data access (optional)

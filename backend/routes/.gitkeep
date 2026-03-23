@@ -1,0 +1,6 @@
+# Routes
+
+API route definitions and middleware.
+
+## Files to create:
+- routes.go - Route registration and middleware setup

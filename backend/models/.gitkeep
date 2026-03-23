@@ -1,0 +1,9 @@
+# Models
+
+Data structures and domain models.
+
+## Files to create:
+- location.go - Coordinates, Location structs
+- energy.go - Solar/Wind configs, estimates, forecasts
+- weather.go - Weather data structures
+- saved_location.go - Saved location persistence model

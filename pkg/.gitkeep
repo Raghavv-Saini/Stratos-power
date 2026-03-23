@@ -1,0 +1,15 @@
+# Pkg Directory
+
+This directory is for public packages that can be imported by external projects.
+
+Currently empty - will be used if we need to expose reusable utilities or libraries.
+
+## When to use pkg/:
+- Shared utilities that could be used by other projects
+- Public APIs or SDKs
+- Reusable components with no internal dependencies
+
+## When to use backend/:
+- Application-specific business logic
+- Internal services and controllers
+- Private implementation details

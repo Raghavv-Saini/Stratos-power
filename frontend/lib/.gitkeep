@@ -1,0 +1,9 @@
+# Lib Directory
+
+This directory contains utility functions, API clients, and shared logic.
+
+## Structure
+- API client utilities
+- Helper functions
+- Constants and configuration
+- Custom hooks

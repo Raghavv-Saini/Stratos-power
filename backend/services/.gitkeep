@@ -1,0 +1,15 @@
+# Services
+
+Business logic and external API integrations.
+
+## Files to create:
+- solar_service.go - Solar energy calculations
+- wind_service.go - Wind energy calculations
+- weather_service.go - Weather API integration
+- forecast_service.go - Forecast generation
+- roi_service.go - ROI calculations
+- recommendation_service.go - Recommendation engine
+- location_service.go - Location persistence logic
+- geocoding_service.go - Google Maps integration
+- solar_data_service.go - Solar irradiance data
+- wind_data_service.go - Wind speed data

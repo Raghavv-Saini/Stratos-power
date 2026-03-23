@@ -1,0 +1,8 @@
+# Controllers
+
+HTTP handlers that process requests and return responses.
+
+## Files to create:
+- energy_controller.go - Energy estimation endpoints
+- location_controller.go - Location management endpoints
+- roi_controller.go - ROI calculation endpoints
