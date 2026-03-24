@@ -104,7 +104,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - **Validates: Requirements 4.1**
 
 - [ ] 4. Backend energy calculation services
-  - [ ] 4.1 Implement Solar Energy Calculation Service in internal/services/solar_service.go
+  - [x] 4.1 Implement Solar Energy Calculation Service in internal/services/solar_service.go
     - Implement CalculateSolarEnergy method using PSH methodology
     - Apply formula: E_daily = PSH × A × η × L (system loss factor)
     - Apply weather adjustment for cloud cover: E_adj = E_daily × (1 - 0.75 × C/100)
@@ -125,7 +125,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - **Property 39: Solar tilt uses 0.9 latitude factor**
     - **Validates: Requirements 5.1**
   
-  - [ ] 4.3 Implement Wind Energy Calculation Service in internal/services/wind_service.go
+  - [x] 4.3 Implement Wind Energy Calculation Service in internal/services/wind_service.go
     - Implement CalculateWindEnergy method using turbine model
     - Adjust wind speed for hub height: V = V_ref × (H / H_ref)^0.14
     - Calculate power: P = 0.5 × ρ × A × V³ × C_p
