@@ -82,14 +82,14 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - Handle API failures gracefully with fallback to historical data
     - _Requirements: 8.1, 8.4, 9.1, 9.4_
   
-  - [ ] 3.3 Implement Solar Irradiance data service in internal/services/solar_data_service.go
+  - [x] 3.3 Implement Solar Irradiance data service in internal/services/solar_data_service.go
     - Create HTTP client for solar data API (NREL NSRDB, NASA POWER, or similar)
     - Implement method to fetch Peak Sun Hours (PSH) for coordinates
     - Add caching layer (30 days for historical solar data)
     - Handle API failures with retry logic
     - _Requirements: 3.1, 3.7_
   
-  - [ ] 3.4 Implement Wind Speed data service in internal/services/wind_data_service.go
+  - [x] 3.4 Implement Wind Speed data service in internal/services/wind_data_service.go
     - Create HTTP client for wind data API (NREL Wind Toolkit, NASA POWER, or similar)
     - Implement method to fetch average wind speed for coordinates
     - Implement method to fetch Weibull distribution parameters if available
