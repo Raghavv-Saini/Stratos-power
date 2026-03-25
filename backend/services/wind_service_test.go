@@ -6,7 +6,7 @@ import (
 	"math"
 	"testing"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 // Mock wind data service for testing

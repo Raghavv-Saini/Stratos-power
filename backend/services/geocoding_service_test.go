@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 func TestGeocode(t *testing.T) {

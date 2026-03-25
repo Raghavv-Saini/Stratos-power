@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 // SolarDataService defines the interface for solar irradiance data operations

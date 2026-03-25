@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 // TestWindDataService_Integration tests the wind data service with real API calls

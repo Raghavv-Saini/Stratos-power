@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 // TestSolarDataServiceIntegration tests the service with real NASA POWER API

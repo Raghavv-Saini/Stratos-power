@@ -6,7 +6,7 @@ import (
 	"math"
 	"time"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 // WindService defines the interface for wind energy calculations

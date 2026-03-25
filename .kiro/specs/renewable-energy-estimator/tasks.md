@@ -165,7 +165,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - Calculate improvement percentage for optimal vs default configuration
     - Return WindOptimization with recommendations
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
-  
+  rey
   - [ ]* 4.8 Write property tests for wind optimization
     - **Property 14: Wind optimization suggests hub height and turbine size**
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.4**
@@ -186,7 +186,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - **Property 20: Forecast provides multiple output formats**
     - **Validates: Requirements 10.4**
   
-  - [ ] 5.3 Implement ROI Calculator Service in internal/services/roi_service.go
+  - [x] 5.3 Implement ROI Calculator Service in internal/services/roi_service.go
     - Calculate payback period: installation_cost / annual_savings
     - Calculate monthly savings: monthly_output × electricity_rate
     - Calculate annual savings: monthly_savings × 12
@@ -202,7 +202,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - **Property 23: Financial metrics have two decimal precision**
     - **Validates: Requirements 11.4**
   
-  - [ ] 5.5 Implement Recommendation Engine Service in internal/services/recommendation_service.go
+  - [x] 5.5 Implement Recommendation Engine Service in internal/services/recommendation_service.go
     - Evaluate solar viability: irradiance > 4.5 kWh/m²/day
     - Evaluate wind viability: avg_wind_speed > 6 m/s
     - Generate recommendation: hybrid, solar-only, wind-only, or none

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 // WeatherService defines the interface for weather data operations

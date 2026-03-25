@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 func TestNewWindDataService(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"math"
 	"time"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 // SolarService defines the interface for solar energy calculations

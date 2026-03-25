@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"math"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 // ForecastService defines the interface for energy forecasting

@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 // TestGenerateSolarForecast tests solar forecast generation

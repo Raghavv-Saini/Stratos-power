@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"stratos-power-backend/internal/models"
+	"stratos-power-backend/backend/models"
 )
 
 // GeocodingService handles geocoding operations using Google Maps API
