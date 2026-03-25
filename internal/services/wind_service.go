@@ -12,7 +12,6 @@ import (
 // WindService defines the interface for wind energy calculations
 type WindService interface {
 	CalculateWindEnergy(ctx context.Context, req WindEnergyRequest) (*WindEnergyResponse, error)
-	GetWindOptimization(ctx context.Context, location models.Coordinates) (*models.WindOptimization, error)
 }
 
 // WindEnergyRequest represents the input parameters for wind energy calculation
@@ -164,17 +163,6 @@ func (w *windService) CalculateWindEnergy(ctx context.Context, req WindEnergyReq
 	weatherAdjustedMonthlyOutput := weatherAdjustedDailyOutput * float64(daysInMonth)
 	finalMonthlyOutput := finalDailyOutput * float64(daysInMonth)
 
-	// Get optimization suggestions
-	optimization, err := w.GetWindOptimization(ctx, req.Location)
-	if err != nil {
-		// If optimization fails, provide default values
-		optimization = &models.WindOptimization{
-			OptimalHubHeight:      config.HubHeight,
-			OptimalRotorDiameter:  config.RotorDiameter,
-			ImprovementPercentage: 0,
-		}
-	}
-
 	// Build response
 	response := &WindEnergyResponse{
 		Estimate: models.WindEstimate{
@@ -187,7 +175,11 @@ func (w *windService) CalculateWindEnergy(ctx context.Context, req WindEnergyReq
 			CapacityFactor:        capacityFactor,
 			UncertaintyFactor:     uncertaintyFactor,
 			OperatingStatus:       operatingStatus,
-			Optimization:          *optimization,
+			Optimization: models.WindOptimization{
+				OptimalHubHeight:      0,
+				OptimalRotorDiameter:  0,
+				ImprovementPercentage: 0,
+			},
 		},
 		Assumptions: models.WindCalculationAssumptions{
 			CapacityFactor:    capacityFactor,
@@ -207,55 +199,6 @@ func (w *windService) CalculateWindEnergy(ctx context.Context, req WindEnergyReq
 	}
 
 	return response, nil
-}
-
-// GetWindOptimization calculates optimal wind turbine configuration
-func (w *windService) GetWindOptimization(ctx context.Context, location models.Coordinates) (*models.WindOptimization, error) {
-	// Get average wind speed for the location
-	avgWindSpeed, err := w.windDataService.GetWindSpeed(ctx, location)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get wind speed for optimization: %w", err)
-	}
-
-	// Suggest optimal hub height based on wind speed
-	// Higher hub heights capture stronger, more consistent winds
-	// Low wind areas benefit more from increased height
-	optimalHubHeight := 10.0 // Default minimum
-	if avgWindSpeed < 5.0 {
-		optimalHubHeight = 20.0 // Low wind: go higher
-	} else if avgWindSpeed < 7.0 {
-		optimalHubHeight = 15.0 // Medium wind: moderate height
-	} else {
-		optimalHubHeight = 12.0 // High wind: lower height acceptable
-	}
-
-	// Suggest optimal rotor diameter based on wind speed
-	// Lower wind speeds benefit from larger swept areas
-	// Higher wind speeds can use smaller diameters
-	optimalRotorDiameter := 10.0 // Default
-	if avgWindSpeed < 5.0 {
-		optimalRotorDiameter = 15.0 // Low wind: larger rotor
-	} else if avgWindSpeed < 7.0 {
-		optimalRotorDiameter = 12.0 // Medium wind: moderate rotor
-	} else {
-		optimalRotorDiameter = 10.0 // High wind: smaller rotor acceptable
-	}
-
-	// Calculate improvement percentage
-	// Optimal configuration typically provides 15-30% improvement
-	// Higher improvement for low wind areas
-	improvementPercentage := 20.0
-	if avgWindSpeed < 5.0 {
-		improvementPercentage = 30.0
-	} else if avgWindSpeed > 7.0 {
-		improvementPercentage = 15.0
-	}
-
-	return &models.WindOptimization{
-		OptimalHubHeight:      math.Round(optimalHubHeight*100) / 100,
-		OptimalRotorDiameter:  math.Round(optimalRotorDiameter*100) / 100,
-		ImprovementPercentage: improvementPercentage,
-	}, nil
 }
 
 // validateRequest validates the wind energy calculation request

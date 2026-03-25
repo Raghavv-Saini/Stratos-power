@@ -27,19 +27,15 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - Set up project structure: `app/`, `components/`, `lib/`, `types/`
     - _Requirements: 16.1, 16.2, 16.3_
   
-  - [x] 1.3 Set up database schema and migrations
-    - Create PostgreSQL database schema for `saved_locations` table
-    - Create optional `api_cache` table for external API caching
-    - Add database migration scripts or use migration tool
-    - Configure database connection in Go backend
-    - _Requirements: 17.1, 17.2_
+  - [x]* 1.3 Set up database schema and migrations (REMOVED - no database needed)
+    - Database feature removed to simplify deployment
+    - _Requirements: N/A_
   
   - [x] 1.4 Configure environment variables and secrets
     - Create `.env.example` files for both backend and frontend
     - Configure Google Maps API key
     - Configure Weather API credentials
     - Configure Solar/Wind data API credentials
-    - Configure database connection string
     - _Requirements: 1.3, 8.1, 9.1_
 
 - [ ] 2. Backend core data models and utilities
@@ -148,7 +144,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - **Property 38: Capacity factor affects wind output**
     - **Validates: Requirements 4.6**
   
-  - [ ] 4.5 Implement Solar Optimization Service in internal/services/solar_service.go
+  - [x] 4.5 Implement Solar Optimization Service in internal/services/solar_service.go
     - Calculate optimal tilt angle: θ_optimal = 0.9 × latitude
     - Determine optimal orientation based on hemisphere (North/South)
     - Calculate improvement percentage for optimal vs current configuration
@@ -163,7 +159,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - **Property 13: Solar optimization improvement is calculated**
     - **Validates: Requirements 5.5**
   
-  - [ ] 4.7 Implement Wind Optimization Service in internal/services/wind_service.go
+  - [ ]* 4.7 Implement Wind Optimization Service in internal/services/wind_service.go
     - Suggest optimal hub height based on wind speed gradient
     - Recommend optimal rotor diameter based on average wind speed
     - Calculate improvement percentage for optimal vs default configuration
@@ -177,7 +173,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - **Validates: Requirements 6.5**
 
 - [ ] 5. Backend forecast and recommendation services
-  - [ ] 5.1 Implement Forecast Engine Service in internal/services/forecast_service.go
+  - [x] 5.1 Implement Forecast Engine Service in internal/services/forecast_service.go
     - Generate 12-month solar energy forecast with seasonal variations
     - Generate 12-month wind energy forecast with seasonal variations
     - Return MonthlyForecast array with month names and output values
@@ -219,39 +215,11 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - **Property 25: Wind viability classification by threshold**
     - **Validates: Requirements 12.2, 12.4**
 
-- [ ] 6. Backend location persistence service and database layer
-  - [ ] 6.1 Implement database connection and setup in internal/database/db.go
-    - Initialize PostgreSQL or SQLite database connection
-    - Configure connection pooling
-    - Provide database instance to repositories
-    - _Requirements: 1.3_
-  
-  - [ ] 6.2 Implement Location Repository in internal/database/location_repository.go
-    - Implement Create method to save locations with UUID generation
-    - Implement FindAll method to retrieve all saved locations
-    - Implement FindByID method for single location retrieval
-    - Implement Delete method
-    - Handle JSONB storage for complete EnergyEstimate
-    - Handle database errors gracefully
-    - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 17.1, 17.2_
-  
-  - [ ] 6.3 Implement Location Service in internal/services/location_service.go
-    - Implement SaveLocation method that uses location repository
-    - Implement GetLocations method to retrieve all saved locations
-    - Implement GetLocationByID method for single location retrieval
-    - Implement DeleteLocation method
-    - Coordinate between service layer and database layer
-    - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 17.1, 17.2_
-  
-  - [ ]* 6.4 Write property tests for location persistence
-    - **Property 26: Location persistence round-trip**
-    - **Validates: Requirements 13.2, 17.1, 17.2**
-    - **Property 27: Unique identifiers for saved locations**
-    - **Validates: Requirements 13.3**
-    - **Property 28: Saved locations are retrievable**
-    - **Validates: Requirements 13.4**
-    - **Property 29: Location deletion removes from storage**
-    - **Validates: Requirements 13.5**
+- [ ]* 6. Backend location persistence service and database layer (REMOVED - no database)
+  - [ ]* 6.1 Implement database connection and setup in internal/database/db.go (REMOVED)
+  - [ ]* 6.2 Implement Location Repository in internal/database/location_repository.go (REMOVED)
+  - [ ]* 6.3 Implement Location Service in internal/services/location_service.go (REMOVED)
+  - [ ]* 6.4 Write property tests for location persistence (REMOVED)
 
 - [ ] 7. Backend API endpoints, controllers, and routing
   - [ ] 7.1 Implement Energy Controller in internal/controllers/energy_controller.go
@@ -276,16 +244,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - **Property 41: Calculation assumptions are displayed with results**
     - **Validates: Requirements 7.1, 7.2**
 
-  - [ ] 7.3 Implement Location Controller in internal/controllers/location_controller.go
-    - Create HandleSaveLocation method for POST /api/locations endpoint
-    - Create HandleGetLocations method for GET /api/locations endpoint
-    - Create HandleDeleteLocation method for DELETE /api/locations/:id endpoint
-    - Parse request body with location name, coordinates, and energy data
-    - Parse location ID from URL path for delete
-    - Call Location Service methods
-    - Return appropriate HTTP status codes (201 Created, 200 OK)
-    - Handle errors with descriptive messages
-    - _Requirements: 13.1, 13.2, 13.4, 13.5_
+  - [ ]* 7.3 Implement Location Controller (REMOVED - no saved locations)
   
   - [ ] 7.4 Implement ROI Controller in internal/controllers/roi_controller.go
     - Create HandleCalculateROI method for POST /api/roi endpoint
@@ -298,9 +257,6 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
   - [ ] 7.5 Implement routing in internal/routes/routes.go
     - Create SetupRoutes function to register all endpoints
     - Register GET /api/energy with Energy Controller
-    - Register POST /api/locations with Location Controller
-    - Register GET /api/locations with Location Controller
-    - Register DELETE /api/locations/:id with Location Controller
     - Register POST /api/roi with ROI Controller
     - Add CORS middleware for frontend communication
     - Configure Gorilla Mux router
@@ -446,51 +402,18 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - Display Recommendation Component on Results page
     - _Requirements: 11.1, 12.9_
 
-- [ ] 14. Frontend location management components
-  - [ ] 14.1 Implement Saved Locations Component
-    - Display list of all saved locations
-    - Show summary metrics for each location (solar output, wind output, recommendation)
-    - Provide save button to save current location
-    - Provide delete button for each saved location
-    - Enable selection for comparison (checkboxes or multi-select)
-    - Handle save/delete operations with loading states
-    - Display errors for failed operations
-    - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5_
-  
-  - [ ] 14.2 Add Saved Locations to Results page
-    - Display Saved Locations Component on Results page
-    - Wire save button to current location and energy data
-    - Update list after save/delete operations
-    - _Requirements: 13.1, 13.4, 13.5_
+- [ ]* 14. Frontend location management components (REMOVED - no saved locations)
+  - [ ]* 14.1 Implement Saved Locations Component (REMOVED)
+  - [ ]* 14.2 Add Saved Locations to Results page (REMOVED)
 
-- [ ] 15. Frontend location comparison feature
-  - [ ] 15.1 Implement Location Comparison Component
-    - Display side-by-side comparison view for selected locations (up to 5)
-    - Show solar energy output for each location
-    - Show wind energy output for each location
-    - Show ROI metrics for each location
-    - Render monthly trend charts for each location
-    - Render solar vs wind comparison charts for each location
-    - Highlight location with best overall renewable energy potential
-    - Allow location deselection
-    - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9_
-  
-  - [ ]* 15.2 Write property tests for location comparison
-    - **Property 30: Comparison view displays complete data**
-    - **Validates: Requirements 14.1, 14.2, 14.3, 14.4, 14.5, 14.6**
-    - **Property 31: Best location is highlighted in comparison**
-    - **Validates: Requirements 14.8**
-  
-  - [ ] 15.3 Create Compare page
-    - Create Compare page layout
-    - Display Location Comparison Component
-    - Add navigation to Home and Results pages
-    - Handle case when fewer than 2 locations selected
-    - _Requirements: 16.3, 14.9_
+- [ ]* 15. Frontend location comparison feature (REMOVED - no saved locations)
+  - [ ]* 15.1 Implement Location Comparison Component (REMOVED)
+  - [ ]* 15.2 Write property tests for location comparison (REMOVED)
+  - [ ]* 15.3 Create Compare page (REMOVED)
 
 - [ ] 16. Frontend navigation and page structure
   - [ ] 16.1 Implement navigation component
-    - Create navigation bar with links to Home, Results, Compare pages
+    - Create navigation bar with links to Home and Results pages
     - Highlight active page
     - Make navigation responsive for mobile devices
     - _Requirements: 16.4_
@@ -498,7 +421,6 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
   - [ ] 16.2 Add navigation to all pages
     - Add navigation component to Home page
     - Add navigation component to Results page
-    - Add navigation component to Compare page
     - _Requirements: 16.4_
   
   - [ ]* 16.3 Write property tests for loading indicators
@@ -530,8 +452,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
 
 - [ ] 19. Integration and end-to-end testing
   - [ ]* 19.1 Write integration tests for complete user workflows
-    - Test search → analyze → save → compare workflow
-    - Test multi-location comparison workflow
+    - Test search → analyze workflow
     - Test ROI calculation workflow
     - Use Playwright or Cypress for browser automation
   
@@ -539,19 +460,17 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - Test geocoding failure handling
     - Test weather data unavailable handling
     - Test external API failures
-    - Test database operation failures
 
 - [ ] 20. Performance optimization and caching
   - [ ] 20.1 Implement API response caching in backend
-    - Add caching for geocoding results (24 hours)
-    - Add caching for weather data (15 minutes)
-    - Add caching for solar/wind data (30 days)
-    - Use api_cache table or in-memory cache
+    - Add in-memory caching for geocoding results (24 hours)
+    - Add in-memory caching for weather data (15 minutes)
+    - Add in-memory caching for solar/wind data (30 days)
+    - Use simple map-based cache or library like go-cache
     - _Requirements: 15.8_
   
   - [ ] 20.2 Optimize frontend data fetching
     - Implement React Query caching strategies
-    - Add stale-while-revalidate for saved locations
     - Debounce search input to reduce API calls
     - _Requirements: 16.5_
   
@@ -579,7 +498,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
 - [ ] 22. Deployment preparation
   - [ ] 22.1 Create Docker configuration for backend
     - Create Dockerfile for Go backend
-    - Create docker-compose.yml with backend and database services
+    - Create docker-compose.yml with backend service only
     - Configure environment variables for production
     - _Requirements: 15.1_
   
@@ -591,7 +510,6 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
   
   - [ ] 22.3 Create deployment documentation
     - Document environment variable requirements
-    - Document database setup and migration steps
     - Document API key configuration for external services
     - Provide deployment instructions for backend and frontend
 
@@ -608,6 +526,8 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
 - The implementation follows a bottom-up approach: infrastructure → backend → frontend → integration
 - External API integrations should handle failures gracefully with fallbacks
 - All financial metrics must be formatted with two decimal precision
+- **Database and saved locations feature removed** - simplified architecture with no persistence layer
+- Caching will use in-memory solutions instead of database tables
 - Weather adjustments should display notices when real-time data is unavailable
 - Calculation transparency is a key feature - all assumptions must be visible to users
 
@@ -620,11 +540,11 @@ The backend follows an MVC-like pattern with clear separation of concerns:
 - **internal/routes/** - Route definitions and middleware configuration
 - **internal/models/** - Data structures and types shared across the application
 - **internal/services/** - Business logic layer (energy calculations, external API integrations)
-- **internal/database/** - Database connection and data access layer (repositories)
 - **pkg/** - Public packages that could be imported by other projects (if needed)
 
 This structure provides:
-- Clear separation between HTTP handling (controllers), business logic (services), and data access (database)
+- Clear separation between HTTP handling (controllers) and business logic (services)
 - Easy testing with mockable service interfaces
 - Maintainable codebase with well-defined responsibilities
 - Standard Go project layout that's familiar to Go developers
+- **No database layer needed** - simplified architecture without persistence

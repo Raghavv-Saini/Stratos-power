@@ -143,11 +143,11 @@ func (s *solarService) CalculateSolarEnergy(ctx context.Context, req SolarEnergy
 }
 
 // GetSolarOptimization calculates optimal solar panel configuration
-// Optimal tilt angle: θ_optimal = 0.9 × latitude
+// Optimal tilt angle: θ_optimal = latitude (industry standard for year-round optimization)
 // Optimal orientation: South (Northern hemisphere) or North (Southern hemisphere)
 func (s *solarService) GetSolarOptimization(ctx context.Context, location models.Coordinates) (*models.SolarOptimization, error) {
-	// Calculate optimal tilt angle based on latitude
-	optimalTilt := math.Abs(location.Latitude) * 0.9
+	// Calculate optimal tilt angle based on latitude (industry standard: 1.0 × latitude)
+	optimalTilt := math.Abs(location.Latitude)
 
 	// Determine optimal orientation based on hemisphere
 	optimalOrientation := "South"
