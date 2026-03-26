@@ -222,7 +222,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
   - [ ]* 6.4 Write property tests for location persistence (REMOVED)
 
 - [ ] 7. Backend API endpoints, controllers, and routing
-  - [ ] 7.1 Implement Energy Controller in internal/controllers/energy_controller.go
+  - [x] 7.1 Implement Energy Controller in internal/controllers/energy_controller.go
     - Create HandleGetEnergy method for GET /api/energy endpoint
     - Parse query parameters: lat, lng, solar_area, solar_efficiency, wind_diameter, wind_efficiency, wind_height
     - Validate coordinate parameters
@@ -246,7 +246,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
 
   - [ ]* 7.3 Implement Location Controller (REMOVED - no saved locations)
   
-  - [ ] 7.4 Implement ROI Controller in internal/controllers/roi_controller.go
+  - [x] 7.4 Implement ROI Controller in internal/controllers/roi_controller.go
     - Create HandleCalculateROI method for POST /api/roi endpoint
     - Parse request body with monthly_energy_output, installation_cost, electricity_rate
     - Call ROI Calculator Service
@@ -254,7 +254,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - Handle errors for invalid inputs
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
   
-  - [ ] 7.5 Implement routing in internal/routes/routes.go
+  - [x] 7.5 Implement routing in internal/routes/routes.go
     - Create SetupRoutes function to register all endpoints
     - Register GET /api/energy with Energy Controller
     - Register POST /api/roi with ROI Controller
@@ -262,7 +262,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - Configure Gorilla Mux router
     - _Requirements: 15.1_
   
-  - [ ] 7.6 Update cmd/server/main.go to use new routing
+  - [x] 7.6 Update cmd/server/main.go to use new routing
     - Import routes package
     - Call SetupRoutes to configure router
     - Remove old health check endpoint (move to routes if needed)
@@ -273,7 +273,7 @@ This implementation plan breaks down the Stratos Power renewable energy estimato
     - Test error handling and validation
     - Use mock external API services
 
-- [ ] 8. Checkpoint - Backend API complete
+- [x] 8. Checkpoint - Backend API complete
   - Ensure all backend tests pass, ask the user if questions arise.
 
 - [ ] 9. Frontend TypeScript types and utilities

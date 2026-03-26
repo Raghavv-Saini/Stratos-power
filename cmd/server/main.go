@@ -5,8 +5,12 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
-	"github.com/gorilla/mux"
+	"stratos-power-backend/backend/controllers"
+	"stratos-power-backend/backend/routes"
+	"stratos-power-backend/backend/services"
+
 	"github.com/joho/godotenv"
 )
 
@@ -22,29 +26,51 @@ func main() {
 		port = "8080"
 	}
 
-	// Initialize router
-	router := mux.NewRouter()
+	// Initialize services
+	log.Println("Initializing services...")
 
-	// Health check endpoint
-	router.HandleFunc("/health", healthCheckHandler).Methods("GET")
+	// External data services
+	weatherService := services.NewWeatherService()
+	solarDataService := services.NewSolarDataService()
+	windDataService := services.NewWindDataService()
 
-	// TODO: Add API routes here
-	// - GET /api/energy - Energy estimation endpoint
-	// - POST /api/roi - ROI calculation endpoint
+	// Core calculation services
+	solarService := services.NewSolarService(solarDataService, weatherService)
+	windService := services.NewWindService(windDataService, weatherService)
+	forecastService := services.NewForecastService(solarService, windService)
+	roiService := services.NewROIService()
+	recommendationService := services.NewRecommendationService()
+
+	// Geocoding service
+	googleMapsAPIKey := os.Getenv("GOOGLE_MAPS_API_KEY")
+	if googleMapsAPIKey == "" {
+		log.Println("Warning: GOOGLE_MAPS_API_KEY not set, geocoding features may not work")
+	}
+	geocodingService := services.NewGeocodingService(googleMapsAPIKey, 24*time.Hour)
+
+	// Initialize controllers
+	log.Println("Initializing controllers...")
+	energyController := controllers.NewEnergyController(
+		solarService,
+		windService,
+		forecastService,
+		recommendationService,
+		geocodingService,
+	)
+	roiController := controllers.NewROIController(roiService)
+
+	// Setup routes
+	log.Println("Setting up routes...")
+	router := routes.SetupRoutes(energyController, roiController)
 
 	// Start server
 	addr := fmt.Sprintf(":%s", port)
 	log.Printf("Starting Stratos Power API server on %s", addr)
 	log.Printf("Health check available at http://localhost%s/health", addr)
+	log.Printf("Energy endpoint available at http://localhost%s/api/energy", addr)
+	log.Printf("ROI endpoint available at http://localhost%s/api/roi", addr)
 
 	if err := http.ListenAndServe(addr, router); err != nil {
 		log.Fatalf("Server failed to start: %v", err)
 	}
-}
-
-// healthCheckHandler returns the health status of the API
-func healthCheckHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	fmt.Fprintf(w, `{"status":"ok"}`)
 }
