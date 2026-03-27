@@ -5,6 +5,7 @@ import { Providers } from "@/components/providers";
 import { Navigation } from "@/components/Navigation";
 import { BottomNav } from "@/components/BottomNav";
 import { Footer } from "@/components/Footer";
+import { GoogleMapsScript } from "@/components/GoogleMapsScript";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -42,6 +43,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-background text-on-surface font-body antialiased">
+        <GoogleMapsScript />
         <Providers>
           <Navigation />
           <main className="flex-1 pb-16 md:pb-0">

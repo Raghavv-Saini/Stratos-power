@@ -29,12 +29,17 @@
   text-shadow: 0 0 10px #00daf3, 0 0 20px #00daf3, 0 0 30px #00daf3;
 }
 
-/* Grid Background Pattern (Optional) */
+/* Grid Background Pattern */
 .grid-background {
   background-image: 
     linear-gradient(rgba(0, 255, 65, 0.1) 1px, transparent 1px),
     linear-gradient(90deg, rgba(0, 255, 65, 0.1) 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+.grid-bg {
+  background-image: radial-gradient(circle, rgba(0, 255, 65, 0.1) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
 /* Pulse Animation for Live Indicators */
