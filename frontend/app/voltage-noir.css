@@ -1,0 +1,54 @@
+/* Voltage Noir Theme - Custom CSS Utilities */
+
+/* Material Symbols Icon Configuration */
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+/* Neo-Brutalist Hard Shadows */
+.hard-shadow {
+  box-shadow: 4px 4px 0px 0px #000;
+}
+
+.hard-shadow-primary {
+  box-shadow: 4px 4px 0px 0px #00ff41;
+}
+
+/* Active Press Effect (Button Interaction) */
+.active-press:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0px 0px #000;
+}
+
+/* Neon Glow Effects (Optional - Add if needed) */
+.neon-glow-green {
+  text-shadow: 0 0 10px #00ff41, 0 0 20px #00ff41, 0 0 30px #00ff41;
+}
+
+.neon-glow-cyan {
+  text-shadow: 0 0 10px #00daf3, 0 0 20px #00daf3, 0 0 30px #00daf3;
+}
+
+/* Grid Background Pattern (Optional) */
+.grid-background {
+  background-image: 
+    linear-gradient(rgba(0, 255, 65, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 65, 0.1) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Pulse Animation for Live Indicators */
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 5px #00ff41, 0 0 10px #00ff41;
+  }
+  50% {
+    opacity: 0.7;
+    box-shadow: 0 0 10px #00ff41, 0 0 20px #00ff41;
+  }
+}
+
+.pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
