@@ -40,7 +40,7 @@ func NewEnergyController(
 // HandleGetEnergy handles GET /api/energy endpoint
 // Query parameters: lat, lng, solar_area, solar_efficiency, wind_diameter, wind_efficiency, wind_height
 func (c *EnergyController) HandleGetEnergy(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
 	// Parse and validate query parameters

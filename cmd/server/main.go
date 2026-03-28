@@ -41,12 +41,8 @@ func main() {
 	roiService := services.NewROIService()
 	recommendationService := services.NewRecommendationService()
 
-	// Geocoding service
-	googleMapsAPIKey := os.Getenv("GOOGLE_MAPS_API_KEY")
-	if googleMapsAPIKey == "" {
-		log.Println("Warning: GOOGLE_MAPS_API_KEY not set, geocoding features may not work")
-	}
-	geocodingService := services.NewGeocodingService(googleMapsAPIKey, 24*time.Hour)
+	// Geocoding service (using Nominatim - no API key required)
+	geocodingService := services.NewGeocodingService(24 * time.Hour)
 
 	// Initialize controllers
 	log.Println("Initializing controllers...")

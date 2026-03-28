@@ -7,23 +7,24 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"sync"
 	"time"
 
 	"stratos-power-backend/backend/models"
 )
 
-// GeocodingService handles geocoding operations using Google Maps API
+// GeocodingService handles geocoding operations using Nominatim (OpenStreetMap)
 type GeocodingService interface {
 	Geocode(ctx context.Context, address string) (*models.Location, error)
 	ReverseGeocode(ctx context.Context, coords models.Coordinates) (*models.Location, error)
 }
 
 type geocodingService struct {
-	apiKey     string
 	httpClient *http.Client
 	cache      *geocodingCache
 	baseURL    string
+	userAgent  string
 }
 
 // geocodingCache provides in-memory caching for geocoding results
@@ -38,31 +39,16 @@ type cacheEntry struct {
 	expiresAt time.Time
 }
 
-// Google Maps Geocoding API response structures
-type geocodingResponse struct {
-	Results []geocodingResult `json:"results"`
-	Status  string            `json:"status"`
-	Error   string            `json:"error_message,omitempty"`
-}
-
-type geocodingResult struct {
-	FormattedAddress string   `json:"formatted_address"`
-	Geometry         geometry `json:"geometry"`
-}
-
-type geometry struct {
-	Location latLng `json:"location"`
-}
-
-type latLng struct {
-	Lat float64 `json:"lat"`
-	Lng float64 `json:"lng"`
+// Nominatim API response structure
+type nominatimResult struct {
+	Lat         string `json:"lat"`
+	Lon         string `json:"lon"`
+	DisplayName string `json:"display_name"`
 }
 
 // NewGeocodingService creates a new geocoding service instance
-func NewGeocodingService(apiKey string, cacheTTL time.Duration) GeocodingService {
+func NewGeocodingService(cacheTTL time.Duration) GeocodingService {
 	return &geocodingService{
-		apiKey: apiKey,
 		httpClient: &http.Client{
 			Timeout: 10 * time.Second,
 		},
@@ -70,20 +56,21 @@ func NewGeocodingService(apiKey string, cacheTTL time.Duration) GeocodingService
 			entries: make(map[string]*cacheEntry),
 			ttl:     cacheTTL,
 		},
-		baseURL: "https://maps.googleapis.com/maps/api/geocode/json",
+		baseURL:   "https://nominatim.openstreetmap.org",
+		userAgent: "StratosPower/1.0",
 	}
 }
 
 // NewGeocodingServiceWithClient creates a new geocoding service with custom HTTP client (for testing)
-func NewGeocodingServiceWithClient(apiKey string, cacheTTL time.Duration, httpClient *http.Client, baseURL string) GeocodingService {
+func NewGeocodingServiceWithClient(cacheTTL time.Duration, httpClient *http.Client, baseURL string) GeocodingService {
 	return &geocodingService{
-		apiKey:     apiKey,
 		httpClient: httpClient,
 		cache: &geocodingCache{
 			entries: make(map[string]*cacheEntry),
 			ttl:     cacheTTL,
 		},
-		baseURL: baseURL,
+		baseURL:   baseURL,
+		userAgent: "StratosPower/1.0",
 	}
 }
 
@@ -101,16 +88,20 @@ func (s *geocodingService) Geocode(ctx context.Context, address string) (*models
 
 	// Build API request URL
 	params := url.Values{}
-	params.Add("address", address)
-	params.Add("key", s.apiKey)
+	params.Add("q", address)
+	params.Add("format", "json")
+	params.Add("limit", "1")
 
-	requestURL := fmt.Sprintf("%s?%s", s.baseURL, params.Encode())
+	requestURL := fmt.Sprintf("%s/search?%s", s.baseURL, params.Encode())
 
 	// Make API request
 	req, err := http.NewRequestWithContext(ctx, "GET", requestURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create geocoding request: %w", err)
 	}
+
+	// Set required User-Agent header (Nominatim ToS requirement)
+	req.Header.Set("User-Agent", s.userAgent)
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
@@ -124,30 +115,37 @@ func (s *geocodingService) Geocode(ctx context.Context, address string) (*models
 		return nil, fmt.Errorf("failed to read geocoding response: %w", err)
 	}
 
-	// Parse response
-	var geoResp geocodingResponse
-	if err := json.Unmarshal(body, &geoResp); err != nil {
+	// Parse response (Nominatim returns an array)
+	var results []nominatimResult
+	if err := json.Unmarshal(body, &results); err != nil {
 		return nil, fmt.Errorf("failed to parse geocoding response: %w", err)
 	}
 
-	// Handle API errors
-	if geoResp.Status != "OK" {
-		return nil, s.handleGeocodingError(geoResp.Status, geoResp.Error)
-	}
-
 	// Check if we have results
-	if len(geoResp.Results) == 0 {
+	if len(results) == 0 {
 		return nil, fmt.Errorf("no results found for address: %s", address)
 	}
 
 	// Extract location from first result
-	result := geoResp.Results[0]
+	result := results[0]
+
+	// Parse lat/lon strings to float64
+	lat, err := strconv.ParseFloat(result.Lat, 64)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse latitude: %w", err)
+	}
+
+	lon, err := strconv.ParseFloat(result.Lon, 64)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse longitude: %w", err)
+	}
+
 	location := &models.Location{
 		Coordinates: models.Coordinates{
-			Latitude:  result.Geometry.Location.Lat,
-			Longitude: result.Geometry.Location.Lng,
+			Latitude:  lat,
+			Longitude: lon,
 		},
-		Name: result.FormattedAddress,
+		Name: result.DisplayName,
 	}
 
 	// Cache the result
@@ -174,16 +172,20 @@ func (s *geocodingService) ReverseGeocode(ctx context.Context, coords models.Coo
 
 	// Build API request URL
 	params := url.Values{}
-	params.Add("latlng", fmt.Sprintf("%.6f,%.6f", coords.Latitude, coords.Longitude))
-	params.Add("key", s.apiKey)
+	params.Add("lat", fmt.Sprintf("%.6f", coords.Latitude))
+	params.Add("lon", fmt.Sprintf("%.6f", coords.Longitude))
+	params.Add("format", "json")
 
-	requestURL := fmt.Sprintf("%s?%s", s.baseURL, params.Encode())
+	requestURL := fmt.Sprintf("%s/reverse?%s", s.baseURL, params.Encode())
 
 	// Make API request
 	req, err := http.NewRequestWithContext(ctx, "GET", requestURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create reverse geocoding request: %w", err)
 	}
+
+	// Set required User-Agent header (Nominatim ToS requirement)
+	req.Header.Set("User-Agent", s.userAgent)
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
@@ -197,19 +199,14 @@ func (s *geocodingService) ReverseGeocode(ctx context.Context, coords models.Coo
 		return nil, fmt.Errorf("failed to read reverse geocoding response: %w", err)
 	}
 
-	// Parse response
-	var geoResp geocodingResponse
-	if err := json.Unmarshal(body, &geoResp); err != nil {
+	// Parse response (reverse geocoding returns a single object, not an array)
+	var result nominatimResult
+	if err := json.Unmarshal(body, &result); err != nil {
 		return nil, fmt.Errorf("failed to parse reverse geocoding response: %w", err)
 	}
 
-	// Handle API errors
-	if geoResp.Status != "OK" {
-		return nil, s.handleGeocodingError(geoResp.Status, geoResp.Error)
-	}
-
-	// Check if we have results
-	if len(geoResp.Results) == 0 {
+	// Check if we have a valid result
+	if result.DisplayName == "" {
 		// Return location with coordinates but no name
 		location := &models.Location{
 			Coordinates: coords,
@@ -218,38 +215,16 @@ func (s *geocodingService) ReverseGeocode(ctx context.Context, coords models.Coo
 		return location, nil
 	}
 
-	// Extract location from first result
-	result := geoResp.Results[0]
+	// Create location with the display name
 	location := &models.Location{
 		Coordinates: coords,
-		Name:        result.FormattedAddress,
+		Name:        result.DisplayName,
 	}
 
 	// Cache the result
 	s.cache.set(cacheKey, location)
 
 	return location, nil
-}
-
-// handleGeocodingError converts Google Maps API error status to descriptive error
-func (s *geocodingService) handleGeocodingError(status, errorMsg string) error {
-	switch status {
-	case "ZERO_RESULTS":
-		return fmt.Errorf("no results found for the provided location")
-	case "OVER_QUERY_LIMIT":
-		return fmt.Errorf("geocoding API quota exceeded, please try again later")
-	case "REQUEST_DENIED":
-		return fmt.Errorf("geocoding request denied: invalid API key or permissions")
-	case "INVALID_REQUEST":
-		return fmt.Errorf("invalid geocoding request: missing or invalid parameters")
-	case "UNKNOWN_ERROR":
-		return fmt.Errorf("geocoding service temporarily unavailable, please try again")
-	default:
-		if errorMsg != "" {
-			return fmt.Errorf("geocoding failed: %s", errorMsg)
-		}
-		return fmt.Errorf("geocoding failed with status: %s", status)
-	}
 }
 
 // Cache methods

@@ -15,7 +15,7 @@ func TestGeocode(t *testing.T) {
 	tests := []struct {
 		name           string
 		address        string
-		mockResponse   geocodingResponse
+		mockResponse   interface{}
 		mockStatusCode int
 		wantErr        bool
 		errContains    string
@@ -24,18 +24,11 @@ func TestGeocode(t *testing.T) {
 		{
 			name:    "successful forward geocoding",
 			address: "1600 Amphitheatre Parkway, Mountain View, CA",
-			mockResponse: geocodingResponse{
-				Status: "OK",
-				Results: []geocodingResult{
-					{
-						FormattedAddress: "1600 Amphitheatre Pkwy, Mountain View, CA 94043, USA",
-						Geometry: geometry{
-							Location: latLng{
-								Lat: 37.4224764,
-								Lng: -122.0842499,
-							},
-						},
-					},
+			mockResponse: []nominatimResult{
+				{
+					Lat:         "37.4224764",
+					Lon:         "-122.0842499",
+					DisplayName: "1600 Amphitheatre Pkwy, Mountain View, CA 94043, USA",
 				},
 			},
 			mockStatusCode: http.StatusOK,
@@ -59,46 +52,40 @@ func TestGeocode(t *testing.T) {
 			errContains: "address cannot be empty",
 		},
 		{
-			name:    "zero results",
-			address: "nonexistent place xyz123",
-			mockResponse: geocodingResponse{
-				Status:  "ZERO_RESULTS",
-				Results: []geocodingResult{},
-			},
+			name:           "zero results - empty array",
+			address:        "nonexistent place xyz123",
+			mockResponse:   []nominatimResult{},
 			mockStatusCode: http.StatusOK,
 			wantErr:        true,
 			errContains:    "no results found",
 		},
 		{
-			name:    "API quota exceeded",
+			name:    "invalid latitude format",
 			address: "some address",
-			mockResponse: geocodingResponse{
-				Status: "OVER_QUERY_LIMIT",
+			mockResponse: []nominatimResult{
+				{
+					Lat:         "invalid",
+					Lon:         "-122.0",
+					DisplayName: "Test",
+				},
 			},
 			mockStatusCode: http.StatusOK,
 			wantErr:        true,
-			errContains:    "quota exceeded",
+			errContains:    "failed to parse latitude",
 		},
 		{
-			name:    "invalid API key",
+			name:    "invalid longitude format",
 			address: "some address",
-			mockResponse: geocodingResponse{
-				Status: "REQUEST_DENIED",
-				Error:  "The provided API key is invalid",
+			mockResponse: []nominatimResult{
+				{
+					Lat:         "37.0",
+					Lon:         "invalid",
+					DisplayName: "Test",
+				},
 			},
 			mockStatusCode: http.StatusOK,
 			wantErr:        true,
-			errContains:    "denied",
-		},
-		{
-			name:    "invalid request",
-			address: "some address",
-			mockResponse: geocodingResponse{
-				Status: "INVALID_REQUEST",
-			},
-			mockStatusCode: http.StatusOK,
-			wantErr:        true,
-			errContains:    "invalid geocoding request",
+			errContains:    "failed to parse longitude",
 		},
 	}
 
@@ -106,7 +93,7 @@ func TestGeocode(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Skip mock server for empty address test
 			if tt.address == "" {
-				service := NewGeocodingService("test-api-key", 24*time.Hour)
+				service := NewGeocodingService(24 * time.Hour)
 				ctx := context.Background()
 				_, err := service.Geocode(ctx, tt.address)
 				if (err != nil) != tt.wantErr {
@@ -122,6 +109,12 @@ func TestGeocode(t *testing.T) {
 
 			// Create mock server
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				// Verify User-Agent header is set
+				userAgent := r.Header.Get("User-Agent")
+				if userAgent != "StratosPower/1.0" {
+					t.Errorf("expected User-Agent 'StratosPower/1.0', got '%s'", userAgent)
+				}
+
 				w.WriteHeader(tt.mockStatusCode)
 				json.NewEncoder(w).Encode(tt.mockResponse)
 			}))
@@ -129,7 +122,7 @@ func TestGeocode(t *testing.T) {
 
 			// Create service with mock server
 			httpClient := &http.Client{Timeout: 10 * time.Second}
-			service := NewGeocodingServiceWithClient("test-api-key", 24*time.Hour, httpClient, server.URL)
+			service := NewGeocodingServiceWithClient(24*time.Hour, httpClient, server.URL)
 
 			ctx := context.Background()
 			result, err := service.Geocode(ctx, tt.address)
@@ -156,7 +149,7 @@ func TestReverseGeocode(t *testing.T) {
 	tests := []struct {
 		name           string
 		coords         models.Coordinates
-		mockResponse   geocodingResponse
+		mockResponse   nominatimResult
 		mockStatusCode int
 		wantErr        bool
 		errContains    string
@@ -168,19 +161,10 @@ func TestReverseGeocode(t *testing.T) {
 				Latitude:  37.4224764,
 				Longitude: -122.0842499,
 			},
-			mockResponse: geocodingResponse{
-				Status: "OK",
-				Results: []geocodingResult{
-					{
-						FormattedAddress: "1600 Amphitheatre Pkwy, Mountain View, CA 94043, USA",
-						Geometry: geometry{
-							Location: latLng{
-								Lat: 37.4224764,
-								Lng: -122.0842499,
-							},
-						},
-					},
-				},
+			mockResponse: nominatimResult{
+				Lat:         "37.4224764",
+				Lon:         "-122.0842499",
+				DisplayName: "1600 Amphitheatre Pkwy, Mountain View, CA 94043, USA",
 			},
 			mockStatusCode: http.StatusOK,
 			wantErr:        false,
@@ -232,9 +216,10 @@ func TestReverseGeocode(t *testing.T) {
 				Latitude:  0.0,
 				Longitude: 0.0,
 			},
-			mockResponse: geocodingResponse{
-				Status:  "OK",
-				Results: []geocodingResult{},
+			mockResponse: nominatimResult{
+				Lat:         "",
+				Lon:         "",
+				DisplayName: "",
 			},
 			mockStatusCode: http.StatusOK,
 			wantErr:        false,
@@ -251,7 +236,7 @@ func TestReverseGeocode(t *testing.T) {
 			// Skip mock server for validation tests
 			if tt.coords.Latitude < -90 || tt.coords.Latitude > 90 ||
 				tt.coords.Longitude < -180 || tt.coords.Longitude > 180 {
-				service := NewGeocodingService("test-api-key", 24*time.Hour)
+				service := NewGeocodingService(24 * time.Hour)
 				ctx := context.Background()
 				_, err := service.ReverseGeocode(ctx, tt.coords)
 				if (err != nil) != tt.wantErr {
@@ -267,6 +252,12 @@ func TestReverseGeocode(t *testing.T) {
 
 			// Create mock server
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				// Verify User-Agent header is set
+				userAgent := r.Header.Get("User-Agent")
+				if userAgent != "StratosPower/1.0" {
+					t.Errorf("expected User-Agent 'StratosPower/1.0', got '%s'", userAgent)
+				}
+
 				w.WriteHeader(tt.mockStatusCode)
 				json.NewEncoder(w).Encode(tt.mockResponse)
 			}))
@@ -274,7 +265,7 @@ func TestReverseGeocode(t *testing.T) {
 
 			// Create service with mock server
 			httpClient := &http.Client{Timeout: 10 * time.Second}
-			service := NewGeocodingServiceWithClient("test-api-key", 24*time.Hour, httpClient, server.URL)
+			service := NewGeocodingServiceWithClient(24*time.Hour, httpClient, server.URL)
 
 			ctx := context.Background()
 			result, err := service.ReverseGeocode(ctx, tt.coords)
@@ -369,49 +360,15 @@ func TestGeocodingCacheCleanup(t *testing.T) {
 	}
 }
 
-func TestHandleGeocodingError(t *testing.T) {
-	service := &geocodingService{}
-
-	tests := []struct {
-		status      string
-		errorMsg    string
-		wantContain string
-	}{
-		{"ZERO_RESULTS", "", "no results found"},
-		{"OVER_QUERY_LIMIT", "", "quota exceeded"},
-		{"REQUEST_DENIED", "", "denied"},
-		{"INVALID_REQUEST", "", "invalid geocoding request"},
-		{"UNKNOWN_ERROR", "", "temporarily unavailable"},
-		{"CUSTOM_ERROR", "Custom error message", "Custom error message"},
-		{"UNKNOWN_STATUS", "", "UNKNOWN_STATUS"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.status, func(t *testing.T) {
-			err := service.handleGeocodingError(tt.status, tt.errorMsg)
-			if err == nil {
-				t.Fatal("expected error, got nil")
-			}
-			if !contains(err.Error(), tt.wantContain) {
-				t.Errorf("error %q does not contain %q", err.Error(), tt.wantContain)
-			}
-		})
-	}
-}
-
 func TestGeocodeWithCaching(t *testing.T) {
 	callCount := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
-		response := geocodingResponse{
-			Status: "OK",
-			Results: []geocodingResult{
-				{
-					FormattedAddress: "Test Address",
-					Geometry: geometry{
-						Location: latLng{Lat: 37.0, Lng: -122.0},
-					},
-				},
+		response := []nominatimResult{
+			{
+				Lat:         "37.0",
+				Lon:         "-122.0",
+				DisplayName: "Test Address",
 			},
 		}
 		json.NewEncoder(w).Encode(response)
@@ -419,7 +376,7 @@ func TestGeocodeWithCaching(t *testing.T) {
 	defer server.Close()
 
 	httpClient := &http.Client{Timeout: 10 * time.Second}
-	service := NewGeocodingServiceWithClient("test-api-key", 1*time.Hour, httpClient, server.URL)
+	service := NewGeocodingServiceWithClient(1*time.Hour, httpClient, server.URL)
 
 	ctx := context.Background()
 

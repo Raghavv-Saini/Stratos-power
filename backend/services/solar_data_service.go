@@ -49,14 +49,23 @@ type nasaPowerResponse struct {
 	Messages []string `json:"messages,omitempty"`
 }
 
+// nrelResponse represents the API response from NREL Solar Resource Data
+type nrelResponse struct {
+	Outputs struct {
+		Avg struct {
+			Annual float64 `json:"annual"`
+		} `json:"avg_ghi"`
+	} `json:"outputs"`
+}
+
 // NewSolarDataService creates a new solar data service instance
 func NewSolarDataService() SolarDataService {
 	apiKey := os.Getenv("SOLAR_DATA_API_KEY")
 	apiURL := os.Getenv("SOLAR_DATA_API_URL")
 
-	// Default to NASA POWER API (no API key required for basic usage)
+	// Default to NREL API
 	if apiURL == "" {
-		apiURL = "https://power.larc.nasa.gov/api/temporal/monthly/point"
+		apiURL = "https://developer.nrel.gov/api/solar/solar_resource/v1.json"
 	}
 
 	cacheTTL := 30 * 24 * time.Hour // Default 30 days
@@ -138,8 +147,63 @@ func (s *solarDataService) fetchWithRetry(ctx context.Context, coords models.Coo
 	return 0, fmt.Errorf("failed to fetch solar data after %d attempts: %w", maxRetries, lastErr)
 }
 
-// fetchSolarData makes the actual API request to NASA POWER
+// fetchSolarData makes the actual API request to NREL
 func (s *solarDataService) fetchSolarData(ctx context.Context, coords models.Coordinates) (float64, error) {
+	// Check if using NREL or NASA POWER based on URL
+	if strings.Contains(s.apiURL, "nrel.gov") {
+		return s.fetchNRELData(ctx, coords)
+	}
+	return s.fetchNASAPowerData(ctx, coords)
+}
+
+// fetchNRELData fetches data from NREL Solar Resource API
+func (s *solarDataService) fetchNRELData(ctx context.Context, coords models.Coordinates) (float64, error) {
+	// NREL Solar Resource API v1
+	// Returns annual average GHI (Global Horizontal Irradiance) in kWh/m²/day
+	url := fmt.Sprintf("%s?api_key=%s&lat=%.6f&lon=%.6f",
+		s.apiURL, s.apiKey, coords.Latitude, coords.Longitude)
+
+	// Create HTTP request with context
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	if err != nil {
+		return 0, fmt.Errorf("failed to create NREL API request: %w", err)
+	}
+
+	// Execute request
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return 0, fmt.Errorf("NREL API request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	// Check HTTP status
+	if resp.StatusCode != http.StatusOK {
+		return 0, fmt.Errorf("NREL API returned status %d", resp.StatusCode)
+	}
+
+	// Parse response
+	var apiResp nrelResponse
+	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+		return 0, fmt.Errorf("failed to parse NREL API response: %w", err)
+	}
+
+	// Extract annual average GHI
+	avgIrradiance := apiResp.Outputs.Avg.Annual
+
+	if avgIrradiance <= 0 {
+		return 0, fmt.Errorf("no valid solar irradiance data for location")
+	}
+
+	// Validate result is reasonable (0-12 kWh/m²/day)
+	if avgIrradiance < 0 || avgIrradiance > 12 {
+		return 0, fmt.Errorf("invalid solar irradiance value: %.2f kWh/m²/day", avgIrradiance)
+	}
+
+	return avgIrradiance, nil
+}
+
+// fetchNASAPowerData makes the actual API request to NASA POWER
+func (s *solarDataService) fetchNASAPowerData(ctx context.Context, coords models.Coordinates) (float64, error) {
 	// NASA POWER API parameters:
 	// - parameters: ALLSKY_SFC_SW_DWN (All Sky Surface Shortwave Downward Irradiance)
 	// - community: RE (Renewable Energy)
