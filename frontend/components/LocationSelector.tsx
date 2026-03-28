@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Input } from './ui';
 
 interface LocationSuggestion {
   placeId: string;
-  description: string;
-  lat?: number;
-  lng?: number;
+  displayName: string;
+  lat: number;
+  lon: number;
 }
 
 interface LocationSelectorProps {
@@ -21,16 +21,6 @@ export function LocationSelector({ onLocationSelect, selectedLocation }: Locatio
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const autocompleteService = useRef<google.maps.places.AutocompleteService | null>(null);
-  const geocoder = useRef<google.maps.Geocoder | null>(null);
-
-  // Initialize Google Maps services
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.google) {
-      autocompleteService.current = new google.maps.places.AutocompleteService();
-      geocoder.current = new google.maps.Geocoder();
-    }
-  }, []);
 
   // Fetch suggestions when search query changes
   useEffect(() => {
@@ -42,85 +32,57 @@ export function LocationSelector({ onLocationSelect, selectedLocation }: Locatio
 
     const timer = setTimeout(() => {
       fetchSuggestions(searchQuery);
-    }, 300); // Debounce
+    }, 500); // Debounce to respect Nominatim rate limit (1 req/sec)
 
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
   const fetchSuggestions = async (query: string) => {
-    if (!autocompleteService.current) {
-      setError('Google Maps not loaded');
-      return;
-    }
-
     setIsLoading(true);
     setError(null);
 
     try {
-      autocompleteService.current.getPlacePredictions(
-        { input: query },
-        (predictions, status) => {
-          setIsLoading(false);
-          
-          if (status === google.maps.places.PlacesServiceStatus.OK && predictions) {
-            setSuggestions(
-              predictions.map((p) => ({
-                placeId: p.place_id,
-                description: p.description,
-              }))
-            );
-            setShowSuggestions(true);
-          } else if (status === google.maps.places.PlacesServiceStatus.ZERO_RESULTS) {
-            setSuggestions([]);
-            setShowSuggestions(false);
-          } else {
-            setError('Failed to fetch location suggestions');
-            setSuggestions([]);
-            setShowSuggestions(false);
-          }
-        }
-      );
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5`;
+      
+      const response = await fetch(url, {
+        headers: {
+          'User-Agent': 'StratosPower/1.0',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch location suggestions');
+      }
+
+      const data = await response.json();
+      
+      if (Array.isArray(data) && data.length > 0) {
+        setSuggestions(
+          data.map((item: any) => ({
+            placeId: item.place_id,
+            displayName: item.display_name,
+            lat: parseFloat(item.lat),
+            lon: parseFloat(item.lon),
+          }))
+        );
+        setShowSuggestions(true);
+      } else {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      }
     } catch (err) {
-      setIsLoading(false);
-      setError('Geocoding error occurred');
+      setError('Failed to fetch location suggestions');
       setSuggestions([]);
       setShowSuggestions(false);
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const handleSuggestionClick = async (suggestion: LocationSuggestion) => {
-    if (!geocoder.current) {
-      setError('Google Maps not loaded');
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
+  const handleSuggestionClick = (suggestion: LocationSuggestion) => {
+    setSearchQuery(suggestion.displayName);
     setShowSuggestions(false);
-
-    try {
-      geocoder.current.geocode(
-        { placeId: suggestion.placeId },
-        (results, status) => {
-          setIsLoading(false);
-
-          if (status === google.maps.GeocoderStatus.OK && results && results[0]) {
-            const location = results[0].geometry.location;
-            const lat = location.lat();
-            const lng = location.lng();
-            const address = results[0].formatted_address;
-
-            setSearchQuery(address);
-            onLocationSelect(lat, lng, address);
-          } else {
-            setError('Failed to get coordinates for selected location');
-          }
-        }
-      );
-    } catch (err) {
-      setIsLoading(false);
-      setError('Geocoding error occurred');
-    }
+    onLocationSelect(suggestion.lat, suggestion.lon, suggestion.displayName);
   };
 
   return (
@@ -166,7 +128,7 @@ export function LocationSelector({ onLocationSelect, selectedLocation }: Locatio
               <span className="material-symbols-outlined text-primary text-base align-middle mr-2">
                 location_on
               </span>
-              {suggestion.description}
+              {suggestion.displayName}
             </button>
           ))}
         </div>

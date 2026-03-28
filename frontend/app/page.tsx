@@ -1,10 +1,27 @@
 'use client';
 
 import { useState } from 'react';
-import { LocationSelector } from '@/components/LocationSelector';
-import { InteractiveMap } from '@/components/InteractiveMap';
+import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { EnergyConfiguration } from '@/components/EnergyConfiguration';
 import { MetricsGrid } from '@/components/MetricsGrid';
+import { useEnergyEstimate } from '@/lib/hooks';
+import type { EnergyEstimateParams } from '@/lib/api';
+import { Button, Card } from '@/components/ui';
+
+// Import LocationSelector
+import { LocationSelector } from '@/components/LocationSelector';
+
+// Dynamically import InteractiveMap with SSR disabled
+const InteractiveMap = dynamic<{
+  center?: { lat: number; lng: number };
+  zoom?: number;
+  onLocationSelect: (lat: number, lng: number, address: string) => void;
+  selectedLocation?: { lat: number; lng: number } | null;
+}>(
+  () => import('@/components/InteractiveMap').then((mod) => mod.InteractiveMap),
+  { ssr: false }
+);
 
 interface SolarConfig {
   area: number;
@@ -21,6 +38,7 @@ interface WindConfig {
 }
 
 export default function Home() {
+  const router = useRouter();
   const [selectedLocation, setSelectedLocation] = useState<{ 
     lat: number; 
     lng: number; 
@@ -29,10 +47,13 @@ export default function Home() {
   
   const [solarConfig, setSolarConfig] = useState<SolarConfig | null>(null);
   const [windConfig, setWindConfig] = useState<WindConfig | null>(null);
+  const [apiParams, setApiParams] = useState<EnergyEstimateParams | null>(null);
+
+  // Fetch energy estimate when params are set
+  const { data: energyData, isLoading, error } = useEnergyEstimate(apiParams);
 
   const handleLocationSelect = (lat: number, lng: number, address: string) => {
     setSelectedLocation({ lat, lng, address });
-    console.log('Location selected:', { lat, lng, address });
   };
 
   const handleConfigChange = (solar: SolarConfig, wind: WindConfig) => {
@@ -45,13 +66,36 @@ export default function Home() {
       alert('Please select a location first');
       return;
     }
-    console.log('Running estimator with:', {
-      location: selectedLocation,
-      solar: solarConfig,
-      wind: windConfig,
-    });
-    // TODO: Call API with config and location
+
+    if (!solarConfig || !windConfig) {
+      alert('Please configure solar and wind parameters');
+      return;
+    }
+
+    // Build API parameters
+    const params: EnergyEstimateParams = {
+      lat: selectedLocation.lat,
+      lng: selectedLocation.lng,
+      solar_area: solarConfig.area,
+      solar_efficiency: solarConfig.efficiency,
+      solar_loss_factor: solarConfig.systemLossFactor,
+      wind_diameter: windConfig.diameter,
+      wind_efficiency: windConfig.efficiency,
+      wind_height: windConfig.hubHeight,
+      wind_rated_power: windConfig.ratedPower,
+      wind_capacity_factor: windConfig.capacityFactor,
+    };
+
+    setApiParams(params);
   };
+
+  // Navigate to results when data is loaded
+  if (energyData && !isLoading) {
+    // Store data in sessionStorage for Results page
+    sessionStorage.setItem('energyEstimate', JSON.stringify(energyData));
+    sessionStorage.setItem('location', JSON.stringify(selectedLocation));
+    router.push('/results');
+  }
 
   return (
     <div className="flex flex-col lg:flex-row h-[calc(100vh-4rem)]">
@@ -105,10 +149,59 @@ export default function Home() {
           />
         </div>
 
+        {/* Loading/Error State */}
+        {isLoading && (
+          <div className="p-6 bg-surface-container border-t-2 border-black">
+            <Card variant="standard" className="p-6">
+              <div className="flex items-center gap-3">
+                <span className="material-symbols-outlined text-primary text-2xl animate-spin">
+                  progress_activity
+                </span>
+                <div>
+                  <div className="text-base font-bold text-light font-space-grotesk">
+                    CALCULATING ENERGY ESTIMATES...
+                  </div>
+                  <div className="text-sm text-gray-400 font-mono mt-1">
+                    Fetching solar and wind data for your location
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {error && (
+          <div className="p-6 bg-surface-container border-t-2 border-black">
+            <Card variant="standard" className="p-6 bg-red-500/10 border-red-500">
+              <div className="flex items-start gap-3">
+                <span className="material-symbols-outlined text-red-500 text-2xl">
+                  error
+                </span>
+                <div className="flex-1">
+                  <div className="text-base font-bold text-red-500 font-space-grotesk mb-2">
+                    ERROR FETCHING DATA
+                  </div>
+                  <div className="text-sm text-gray-300 font-mono mb-4">
+                    {error.message}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setApiParams(null)}
+                  >
+                    Try Again
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          </div>
+        )}
+
         {/* Metrics Grid */}
-        <div className="p-6 bg-surface-container border-t-2 border-black">
-          <MetricsGrid />
-        </div>
+        {!isLoading && !error && (
+          <div className="p-6 bg-surface-container border-t-2 border-black">
+            <MetricsGrid />
+          </div>
+        )}
 
       </div>
 
