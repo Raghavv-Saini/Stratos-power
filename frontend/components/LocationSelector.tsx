@@ -118,17 +118,17 @@ export function LocationSelector({ onLocationSelect, selectedLocation }: Locatio
 
       {/* Suggestions Dropdown */}
       {showSuggestions && suggestions.length > 0 && (
-        <div className="absolute z-50 w-full mt-2 bg-dark border-2 border-primary hard-shadow max-h-64 overflow-y-auto">
+        <div className="absolute z-[1100] w-full mt-2 bg-[#0e0e0e] border-2 border-[#84967e] hard-shadow max-h-64 overflow-y-auto">
           {suggestions.map((suggestion) => (
             <button
               key={suggestion.placeId}
               onClick={() => handleSuggestionClick(suggestion)}
-              className="w-full text-left px-4 py-3 hover:bg-primary/10 border-b border-gray-800 last:border-b-0 transition-colors font-mono text-sm text-light"
+              className="w-full text-left px-4 py-3 hover:bg-[#2a2a2a] border-b-2 border-[#84967e] last:border-b-0 transition-all duration-200 font-mono text-sm text-[#00ff41]"
             >
-              <span className="material-symbols-outlined text-primary text-base align-middle mr-2">
+              <span className="material-symbols-outlined text-[#00ff41] text-base align-middle mr-2">
                 location_on
               </span>
-              {suggestion.displayName}
+              <span className="text-[#e5e2e1]">{suggestion.displayName}</span>
             </button>
           ))}
         </div>

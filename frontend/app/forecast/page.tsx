@@ -1,40 +1,96 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Card, Badge } from '@/components/ui';
 import { LineChart } from '@/components/charts/LineChart';
-
-// Mock forecast data
-const solarForecastData = [
-  { time: 'Jan', value: 450 },
-  { time: 'Feb', value: 520 },
-  { time: 'Mar', value: 680 },
-  { time: 'Apr', value: 750 },
-  { time: 'May', value: 820 },
-  { time: 'Jun', value: 880 },
-  { time: 'Jul', value: 900 },
-  { time: 'Aug', value: 850 },
-  { time: 'Sep', value: 720 },
-  { time: 'Oct', value: 600 },
-  { time: 'Nov', value: 480 },
-  { time: 'Dec', value: 420 },
-];
-
-const windForecastData = [
-  { time: 'Jan', value: 380 },
-  { time: 'Feb', value: 420 },
-  { time: 'Mar', value: 390 },
-  { time: 'Apr', value: 360 },
-  { time: 'May', value: 340 },
-  { time: 'Jun', value: 320 },
-  { time: 'Jul', value: 310 },
-  { time: 'Aug', value: 330 },
-  { time: 'Sep', value: 370 },
-  { time: 'Oct', value: 410 },
-  { time: 'Nov', value: 450 },
-  { time: 'Dec', value: 480 },
-];
+import type { EnergyEstimate } from '@/types/energy';
 
 export default function ForecastPage() {
+  const router = useRouter();
+  const [energyData, setEnergyData] = useState<EnergyEstimate | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // Load data from sessionStorage
+    const storedData = sessionStorage.getItem('energyEstimate');
+
+    if (storedData) {
+      setEnergyData(JSON.parse(storedData));
+    }
+    
+    setIsLoading(false);
+  }, []);
+
+  // If no data, show message to run estimator
+  if (!isLoading && !energyData) {
+    return (
+      <div className="min-h-screen bg-dark flex items-center justify-center p-6">
+        <Card variant="standard" className="p-8 max-w-md">
+          <div className="text-center">
+            <span className="material-symbols-outlined text-primary text-6xl mb-4 block">
+              info
+            </span>
+            <h2 className="text-xl font-bold text-light font-space-grotesk mb-3">
+              NO DATA AVAILABLE
+            </h2>
+            <p className="text-gray-400 font-mono text-sm mb-6">
+              Please run the energy estimator from the home page first.
+            </p>
+            <button
+              onClick={() => router.push('/')}
+              className="bg-primary text-black px-6 py-3 font-bold uppercase"
+            >
+              Go to Home
+            </button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-dark flex items-center justify-center">
+        <div className="text-center">
+          <span className="material-symbols-outlined text-primary text-6xl animate-spin block mb-4">
+            progress_activity
+          </span>
+          <p className="text-primary font-mono text-sm">Loading forecast...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Extract monthly forecast data
+  const monthlyForecast = energyData!.monthly_forecast || [];
+  
+  // Transform to chart format
+  const solarForecastData = monthlyForecast.map(m => ({
+    time: m.month,
+    value: m.solar_output || 0,
+  }));
+
+  const windForecastData = monthlyForecast.map(m => ({
+    time: m.month,
+    value: m.wind_output || 0,
+  }));
+
+  // Calculate totals
+  const solarAnnual = monthlyForecast.reduce((sum, m) => sum + (m.solar_output || 0), 0);
+  const windAnnual = monthlyForecast.reduce((sum, m) => sum + (m.wind_output || 0), 0);
+  const totalAnnual = solarAnnual + windAnnual;
+
+  // Find peak months
+  const solarPeak = monthlyForecast.reduce((max, m) => 
+    (m.solar_output || 0) > (max.solar_output || 0) ? m : max, 
+    monthlyForecast[0] || { month: 'N/A', solar_output: 0, wind_output: 0 }
+  );
+  const windPeak = monthlyForecast.reduce((max, m) => 
+    (m.wind_output || 0) > (max.wind_output || 0) ? m : max, 
+    monthlyForecast[0] || { month: 'N/A', solar_output: 0, wind_output: 0 }
+  );
+
   return (
     <div className="min-h-screen bg-dark">
       <div className="max-w-7xl mx-auto p-6 space-y-8">
@@ -66,10 +122,10 @@ export default function ForecastPage() {
               </span>
             </div>
             <div className="text-3xl font-black text-yellow-green font-mono">
-              7,890 kWh
+              {solarAnnual.toFixed(0)} kWh
             </div>
             <div className="text-xs text-gray-500 font-mono mt-2">
-              Peak: July (900 kWh)
+              Peak: {solarPeak.month} ({(solarPeak.solar_output || 0).toFixed(0)} kWh)
             </div>
           </Card>
 
@@ -83,10 +139,10 @@ export default function ForecastPage() {
               </span>
             </div>
             <div className="text-3xl font-black text-cyan font-mono">
-              4,560 kWh
+              {windAnnual.toFixed(0)} kWh
             </div>
             <div className="text-xs text-gray-500 font-mono mt-2">
-              Peak: December (480 kWh)
+              Peak: {windPeak.month} ({(windPeak.wind_output || 0).toFixed(0)} kWh)
             </div>
           </Card>
 
@@ -100,10 +156,10 @@ export default function ForecastPage() {
               </span>
             </div>
             <div className="text-3xl font-black text-primary font-mono">
-              12,450 kWh
+              {totalAnnual.toFixed(0)} kWh
             </div>
             <div className="text-xs text-gray-500 font-mono mt-2">
-              Avg: 1,038 kWh/month
+              Avg: {(totalAnnual / 12).toFixed(0)} kWh/month
             </div>
           </Card>
         </div>
@@ -126,7 +182,7 @@ export default function ForecastPage() {
               data={solarForecastData} 
               color="secondary"
               title="Solar Energy"
-              currentValue="900"
+              currentValue={(solarPeak.solar_output || 0).toFixed(0)}
               unit="kWh"
             />
           </Card>
@@ -150,7 +206,7 @@ export default function ForecastPage() {
               data={windForecastData} 
               color="tertiary"
               title="Wind Energy"
-              currentValue="480"
+              currentValue={(windPeak.wind_output || 0).toFixed(0)}
               unit="kWh"
             />
           </Card>
@@ -182,19 +238,19 @@ export default function ForecastPage() {
                   <span className="material-symbols-outlined text-primary text-base mt-0.5">
                     arrow_right
                   </span>
-                  <span>Peak production in summer months (Jun-Aug)</span>
+                  <span>Peak production in {solarPeak.month}</span>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="material-symbols-outlined text-primary text-base mt-0.5">
                     arrow_right
                   </span>
-                  <span>30% reduction in winter due to shorter days</span>
+                  <span>Average monthly output: {(solarAnnual / 12).toFixed(0)} kWh</span>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="material-symbols-outlined text-primary text-base mt-0.5">
                     arrow_right
                   </span>
-                  <span>Spring/Fall provide consistent mid-range output</span>
+                  <span>Based on {energyData!.data_quality.solar_data_type} data</span>
                 </div>
               </div>
             </Card>
@@ -213,19 +269,19 @@ export default function ForecastPage() {
                   <span className="material-symbols-outlined text-primary text-base mt-0.5">
                     arrow_right
                   </span>
-                  <span>Strongest winds in winter months (Nov-Feb)</span>
+                  <span>Peak production in {windPeak.month}</span>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="material-symbols-outlined text-primary text-base mt-0.5">
                     arrow_right
                   </span>
-                  <span>Summer shows 25% lower wind speeds</span>
+                  <span>Average monthly output: {(windAnnual / 12).toFixed(0)} kWh</span>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="material-symbols-outlined text-primary text-base mt-0.5">
                     arrow_right
                   </span>
-                  <span>Complements solar production patterns well</span>
+                  <span>Based on {energyData!.data_quality.wind_data_type} data</span>
                 </div>
               </div>
             </Card>

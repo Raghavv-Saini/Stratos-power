@@ -59,14 +59,29 @@ type nasaPowerWindResponse struct {
 	Messages []string `json:"messages,omitempty"`
 }
 
+// openMeteoWindResponse represents the API response from Open-Meteo for wind data
+type openMeteoWindResponse struct {
+	Current struct {
+		WindSpeed10m  float64 `json:"wind_speed_10m"`  // Current wind speed at 10m
+		WindSpeed80m  float64 `json:"wind_speed_80m"`  // Current wind speed at 80m
+		WindSpeed120m float64 `json:"wind_speed_120m"` // Current wind speed at 120m
+	} `json:"current"`
+	Hourly struct {
+		Time          []string  `json:"time"`
+		WindSpeed10m  []float64 `json:"wind_speed_10m"`
+		WindSpeed80m  []float64 `json:"wind_speed_80m"`
+		WindSpeed120m []float64 `json:"wind_speed_120m"`
+	} `json:"hourly"`
+}
+
 // NewWindDataService creates a new wind data service instance
 func NewWindDataService() WindDataService {
 	apiKey := os.Getenv("WIND_DATA_API_KEY")
 	apiURL := os.Getenv("WIND_DATA_API_URL")
 
-	// Default to NASA POWER API (no API key required for basic usage)
+	// Default to Open-Meteo API (no API key required)
 	if apiURL == "" {
-		apiURL = "https://power.larc.nasa.gov/api/temporal/monthly/point"
+		apiURL = "https://api.open-meteo.com/v1/forecast"
 	}
 
 	cacheTTL := 30 * 24 * time.Hour // Default 30 days
@@ -176,8 +191,119 @@ func (w *windDataService) fetchWithRetry(ctx context.Context, coords models.Coor
 	return 0, nil, fmt.Errorf("failed to fetch wind data after %d attempts: %w", maxRetries, lastErr)
 }
 
-// fetchWindData makes the actual API request to NASA POWER
+// fetchWindData makes the actual API request to NASA POWER or Open-Meteo
 func (w *windDataService) fetchWindData(ctx context.Context, coords models.Coordinates) (float64, *WeibullParams, error) {
+	// Check if using Open-Meteo or NASA POWER based on URL
+	if strings.Contains(w.apiURL, "open-meteo.com") {
+		return w.fetchOpenMeteoWindData(ctx, coords)
+	}
+	return w.fetchNASAPowerWindData(ctx, coords)
+}
+
+// fetchOpenMeteoWindData fetches current and historical wind data from Open-Meteo
+func (w *windDataService) fetchOpenMeteoWindData(ctx context.Context, coords models.Coordinates) (float64, *WeibullParams, error) {
+	// Open-Meteo Forecast API - get current wind speed and 7-day history for Weibull calculation
+	// Request wind speed at multiple heights (10m, 80m, 120m)
+	url := fmt.Sprintf("%s?latitude=%.6f&longitude=%.6f&current=wind_speed_10m,wind_speed_80m,wind_speed_120m&hourly=wind_speed_10m,wind_speed_80m,wind_speed_120m&past_days=7",
+		w.apiURL, coords.Latitude, coords.Longitude)
+
+	// Create HTTP request with context
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	if err != nil {
+		return 0, nil, fmt.Errorf("failed to create Open-Meteo API request: %w", err)
+	}
+
+	// Add User-Agent header
+	req.Header.Set("User-Agent", "StratosPower/1.0")
+
+	// Execute request
+	resp, err := w.httpClient.Do(req)
+	if err != nil {
+		return 0, nil, fmt.Errorf("Open-Meteo API request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	// Check HTTP status
+	if resp.StatusCode != http.StatusOK {
+		return 0, nil, fmt.Errorf("Open-Meteo API returned status %d", resp.StatusCode)
+	}
+
+	// Parse response
+	var apiResp openMeteoWindResponse
+	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+		return 0, nil, fmt.Errorf("failed to parse Open-Meteo API response: %w", err)
+	}
+
+	// Use current wind speed at 10m as baseline
+	currentWindSpeed := apiResp.Current.WindSpeed10m
+	if currentWindSpeed < 0 {
+		return 0, nil, fmt.Errorf("no valid wind speed data for location")
+	}
+
+	// Calculate average wind speed from hourly data for Weibull parameters
+	var sum float64
+	var count int
+	for _, speed := range apiResp.Hourly.WindSpeed10m {
+		if speed >= 0 {
+			sum += speed
+			count++
+		}
+	}
+
+	if count == 0 {
+		return 0, nil, fmt.Errorf("no valid historical wind speed data for location")
+	}
+
+	avgWindSpeed := sum / float64(count)
+
+	// Calculate Weibull parameters from historical data
+	// Using method of moments estimation
+	// k (shape) typically ranges from 1.5 to 3.0 for wind
+	// c (scale) is related to mean wind speed: mean ≈ c * Γ(1 + 1/k)
+
+	// Calculate variance
+	var variance float64
+	for _, speed := range apiResp.Hourly.WindSpeed10m {
+		if speed >= 0 {
+			diff := speed - avgWindSpeed
+			variance += diff * diff
+		}
+	}
+	variance /= float64(count)
+	stdDev := math.Sqrt(variance)
+
+	// Estimate Weibull k parameter from coefficient of variation
+	cv := stdDev / avgWindSpeed
+	k := math.Pow(cv, -1.086) // Empirical approximation
+
+	// Clamp k to reasonable range
+	if k < 1.5 {
+		k = 1.5
+	} else if k > 3.0 {
+		k = 3.0
+	}
+
+	// Calculate c parameter from mean and k
+	// mean = c * Γ(1 + 1/k)
+	// Γ(1 + 1/k) ≈ 0.9 for k=2 (typical value)
+	gamma := 0.886 + 0.114*k // Approximation for Γ(1 + 1/k)
+	c := avgWindSpeed / gamma
+
+	weibullParams := &WeibullParams{
+		K: k,
+		C: c,
+	}
+
+	// Validate result is reasonable (0-50 m/s)
+	if currentWindSpeed < 0 || currentWindSpeed > 50 {
+		return 0, nil, fmt.Errorf("invalid wind speed value: %.2f m/s", currentWindSpeed)
+	}
+
+	return currentWindSpeed, weibullParams, nil
+}
+
+// fetchNASAPowerWindData makes the actual API request to NASA POWER
+func (w *windDataService) fetchNASAPowerWindData(ctx context.Context, coords models.Coordinates) (float64, *WeibullParams, error) {
 	// NASA POWER API parameters:
 	// - parameters: WS10M (Wind Speed at 10 Meters), WS50M (Wind Speed at 50 Meters)
 	// - community: RE (Renewable Energy)

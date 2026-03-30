@@ -13,13 +13,13 @@ interface WeatherAdjustmentDisplayProps {
 }
 
 export function WeatherAdjustmentDisplay({
-  cloudCover,
-  currentWindSpeed,
-  solarBaseOutput,
-  solarAdjustedOutput,
-  windBaseOutput,
-  windAdjustedOutput,
-  weatherDataAvailable,
+  cloudCover = 0,
+  currentWindSpeed = 0,
+  solarBaseOutput = 0,
+  solarAdjustedOutput = 0,
+  windBaseOutput = 0,
+  windAdjustedOutput = 0,
+  weatherDataAvailable = false,
 }: WeatherAdjustmentDisplayProps) {
   const solarReduction = solarBaseOutput > 0 
     ? ((solarBaseOutput - solarAdjustedOutput) / solarBaseOutput * 100)

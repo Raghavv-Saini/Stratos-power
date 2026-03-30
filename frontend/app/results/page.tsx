@@ -73,11 +73,15 @@ export default function ResultsPage() {
     );
   }
 
-  // Extract data from energyData
+  // Extract data from energyData with safe defaults
   const solar = energyData!.solar;
   const wind = energyData!.wind;
   const recommendation = energyData!.recommendation;
-  const monthlyForecast = energyData!.monthlyForecast || [];
+  const monthlyForecast = energyData!.monthly_forecast || [];
+
+  // Calculate daily outputs from monthly (divide by 30)
+  const solarDaily = solar.daily_output || (solar.monthly_output || 0) / 30;
+  const windDaily = wind.daily_output || (wind.monthly_output || 0) / 30;
 
   return (
     <div className="min-h-screen bg-dark">
@@ -125,31 +129,31 @@ export default function ResultsPage() {
 
         {/* Visualization Dashboard */}
         <VisualizationDashboard
-          solarDaily={solar.dailyOutput}
-          solarMonthly={solar.monthlyOutput}
-          windDaily={wind.dailyOutput}
-          windMonthly={wind.monthlyOutput}
+          solarDaily={solarDaily}
+          solarMonthly={solar.monthly_output || 0}
+          windDaily={windDaily}
+          windMonthly={wind.monthly_output || 0}
           monthlyForecast={monthlyForecast.map(m => ({
             month: m.month,
-            solar: m.solarOutput,
-            wind: m.windOutput,
+            solar: m.solar_output || 0,
+            wind: m.wind_output || 0,
           }))}
           solarOptimization={solar.optimization ? {
-            currentOutput: solar.monthlyOutput,
-            optimalOutput: solar.monthlyOutput * (1 + (solar.optimization.improvementPercentage / 100)),
-            improvement: solar.optimization.improvementPercentage,
+            currentOutput: solar.monthly_output || 0,
+            optimalOutput: (solar.monthly_output || 0) * (1 + ((solar.optimization.improvement_percentage || 0) / 100)),
+            improvement: solar.optimization.improvement_percentage || 0,
             recommendations: [
-              `Adjust tilt angle to ${solar.optimization.optimalTilt}°`,
-              `Orient panels ${solar.optimization.optimalOrientation}`,
+              `Adjust tilt angle to ${solar.optimization.optimal_tilt}°`,
+              `Orient panels ${solar.optimization.optimal_orientation}`,
             ],
           } : undefined}
           windOptimization={wind.optimization ? {
-            currentOutput: wind.monthlyOutput,
-            optimalOutput: wind.monthlyOutput * (1 + (wind.optimization.improvementPercentage / 100)),
-            improvement: wind.optimization.improvementPercentage,
+            currentOutput: wind.monthly_output || 0,
+            optimalOutput: (wind.monthly_output || 0) * (1 + ((wind.optimization.improvement_percentage || 0) / 100)),
+            improvement: wind.optimization.improvement_percentage || 0,
             recommendations: [
-              `Increase hub height to ${wind.optimization.optimalHubHeight}m`,
-              `Consider rotor diameter of ${wind.optimization.optimalRotorDiameter}m`,
+              `Increase hub height to ${wind.optimization.optimal_hub_height}m`,
+              `Consider rotor diameter of ${wind.optimization.optimal_rotor_diameter}m`,
             ],
           } : undefined}
         />
@@ -157,49 +161,49 @@ export default function ResultsPage() {
         {/* Weather Adjustment Display */}
         <WeatherAdjustmentDisplay
           cloudCover={undefined}
-          currentWindSpeed={wind.adjustedWindSpeed}
-          solarBaseOutput={solar.dailyOutput}
-          solarAdjustedOutput={solar.weatherAdjustedOutput}
-          windBaseOutput={wind.dailyOutput}
-          windAdjustedOutput={wind.weatherAdjustedOutput}
-          weatherDataAvailable={energyData!.dataQuality?.weatherDataAvailable || false}
+          currentWindSpeed={wind.adjusted_wind_speed}
+          solarBaseOutput={solarDaily}
+          solarAdjustedOutput={solar.weather_adjusted_output || solarDaily}
+          windBaseOutput={windDaily}
+          windAdjustedOutput={wind.weather_adjusted_output || windDaily}
+          weatherDataAvailable={energyData!.data_quality?.weather_data_available || false}
         />
 
         {/* ROI Calculator */}
-        <ROICalculator />
+        <ROICalculator monthlyOutput={(solar.monthly_output || 0) + (wind.monthly_output || 0)} />
 
         {/* Technical Bento Grid */}
         <TechnicalBento />
 
         {/* Calculation Transparency */}
-        {energyData!.solarAssumptions && energyData!.windAssumptions && energyData!.dataQuality && (
+        {energyData!.solar_assumptions && energyData!.wind_assumptions && energyData!.data_quality && (
           <CalculationTransparency
             solarAssumptions={{
-              systemLossFactor: energyData!.solarAssumptions.systemLossFactor,
-              uncertaintyFactor: energyData!.solarAssumptions.uncertaintyFactor,
-              panelEfficiency: energyData!.solarAssumptions.panelEfficiency,
-              panelArea: energyData!.solarAssumptions.panelArea,
-              dataSource: energyData!.solarAssumptions.dataSource,
-              timestamp: energyData!.solarAssumptions.dataTimestamp,
+              systemLossFactor: energyData!.solar_assumptions.system_loss_factor,
+              uncertaintyFactor: energyData!.solar_assumptions.uncertainty_factor,
+              panelEfficiency: energyData!.solar_assumptions.panel_efficiency,
+              panelArea: energyData!.solar_assumptions.panel_area,
+              dataSource: energyData!.solar_assumptions.data_source,
+              timestamp: energyData!.solar_assumptions.data_timestamp,
             }}
             windAssumptions={{
-              capacityFactor: energyData!.windAssumptions.capacityFactor,
-              uncertaintyFactor: energyData!.windAssumptions.uncertaintyFactor,
-              airDensity: energyData!.windAssumptions.airDensity,
-              powerCoefficient: energyData!.windAssumptions.powerCoefficient,
-              cutInSpeed: energyData!.windAssumptions.cutInSpeed,
-              ratedSpeed: energyData!.windAssumptions.ratedSpeed,
-              shutdownSpeed: energyData!.windAssumptions.shutdownSpeed,
-              hubHeight: energyData!.windAssumptions.hubHeight,
-              rotorDiameter: energyData!.windAssumptions.rotorDiameter,
-              dataSource: energyData!.windAssumptions.dataSource,
-              timestamp: energyData!.windAssumptions.dataTimestamp,
+              capacityFactor: energyData!.wind_assumptions.capacity_factor,
+              uncertaintyFactor: energyData!.wind_assumptions.uncertainty_factor,
+              airDensity: energyData!.wind_assumptions.air_density,
+              powerCoefficient: energyData!.wind_assumptions.power_coefficient,
+              cutInSpeed: energyData!.wind_assumptions.cut_in_speed,
+              ratedSpeed: energyData!.wind_assumptions.rated_speed,
+              shutdownSpeed: energyData!.wind_assumptions.shutdown_speed,
+              hubHeight: energyData!.wind_assumptions.hub_height,
+              rotorDiameter: energyData!.wind_assumptions.rotor_diameter,
+              dataSource: energyData!.wind_assumptions.data_source,
+              timestamp: energyData!.wind_assumptions.data_timestamp,
             }}
             dataQuality={{
-              dataType: energyData!.dataQuality.solarDataType === 'mixed' ? 'historical' : energyData!.dataQuality.solarDataType,
-              confidenceLevel: energyData!.dataQuality.solarConfidenceLevel,
-              weatherDataAvailable: energyData!.dataQuality.weatherDataAvailable,
-              lastUpdated: energyData!.dataQuality.lastUpdated,
+              dataType: energyData!.data_quality.solar_data_type === 'mixed' ? 'historical' : energyData!.data_quality.solar_data_type,
+              confidenceLevel: energyData!.data_quality.solar_confidence_level,
+              weatherDataAvailable: energyData!.data_quality.weather_data_available,
+              lastUpdated: energyData!.data_quality.last_updated,
             }}
           />
         )}

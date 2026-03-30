@@ -5,6 +5,7 @@ import { Input, Button } from './ui';
 
 interface ROICalculatorProps {
   onCalculate?: (data: ROIData) => void;
+  monthlyOutput?: number; // kWh - total monthly energy output
 }
 
 interface ROIData {
@@ -12,14 +13,14 @@ interface ROIData {
   electricityRate: number;
 }
 
-export function ROICalculator({ onCalculate }: ROICalculatorProps) {
+export function ROICalculator({ onCalculate, monthlyOutput: propMonthlyOutput }: ROICalculatorProps) {
   const [data, setData] = useState<ROIData>({
     installationCost: 15000,
     electricityRate: 0.12,
   });
 
-  // Mock calculations
-  const monthlyOutput = 500; // kWh
+  // Use prop value if provided, otherwise use default
+  const monthlyOutput = propMonthlyOutput || 500; // kWh
   const annualSavings = monthlyOutput * 12 * data.electricityRate;
   const paybackPeriod = data.installationCost / annualSavings;
   const monthlySavings = annualSavings / 12;

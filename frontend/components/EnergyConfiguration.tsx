@@ -23,37 +23,55 @@ interface EnergyConfigurationProps {
 }
 
 export function EnergyConfiguration({ onConfigChange, onRunEstimator }: EnergyConfigurationProps) {
-  // Solar defaults
-  const [solarArea, setSolarArea] = useState(20);
-  const [solarEfficiency, setSolarEfficiency] = useState(18);
-  const [systemLossFactor, setSystemLossFactor] = useState(0.85);
+  // Solar defaults (set to empty strings to allow clearing)
+  const [solarArea, setSolarArea] = useState<number | ''>('');
+  const [solarEfficiency, setSolarEfficiency] = useState<number | ''>('');
+  const [systemLossFactor, setSystemLossFactor] = useState<number | ''>('');
 
-  // Wind defaults
-  const [windDiameter, setWindDiameter] = useState(5);
-  const [windEfficiency, setWindEfficiency] = useState(35);
-  const [hubHeight, setHubHeight] = useState(30);
-  const [ratedPower, setRatedPower] = useState(10);
-  const [capacityFactor, setCapacityFactor] = useState(0.3);
+  // Wind defaults (set to empty strings to allow clearing)
+  const [windDiameter, setWindDiameter] = useState<number | ''>('');
+  const [windEfficiency, setWindEfficiency] = useState<number | ''>('');
+  const [hubHeight, setHubHeight] = useState<number | ''>('');
+  const [ratedPower, setRatedPower] = useState<number | ''>('');
+  const [capacityFactor, setCapacityFactor] = useState<number | ''>('');
 
   const [activeTab, setActiveTab] = useState<'solar' | 'wind'>('solar');
 
   const handleSubmit = () => {
+    // Validate that no fields are empty
+    if (solarArea === '' || solarEfficiency === '' || systemLossFactor === '' ||
+        windDiameter === '' || windEfficiency === '' || hubHeight === '' ||
+        ratedPower === '' || capacityFactor === '') {
+      alert('Please fill in all configuration fields before running the estimator.');
+      return;
+    }
+
+    // Validate system loss factor range
+    if (systemLossFactor < 0.7 || systemLossFactor > 0.9) {
+      alert('System Loss Factor must be between 0.7 and 0.9');
+      return;
+    }
+
     const solarConfig: SolarConfig = {
       area: solarArea,
       efficiency: solarEfficiency,
-      systemLossFactor,
+      systemLossFactor: systemLossFactor,
     };
 
     const windConfig: WindConfig = {
       diameter: windDiameter,
       efficiency: windEfficiency,
-      hubHeight,
-      ratedPower,
-      capacityFactor,
+      hubHeight: hubHeight,
+      ratedPower: ratedPower,
+      capacityFactor: capacityFactor,
     };
 
+    // Update parent state first, then trigger run
     onConfigChange(solarConfig, windConfig);
-    onRunEstimator();
+    // Use setTimeout to ensure state is updated before running
+    setTimeout(() => {
+      onRunEstimator();
+    }, 0);
   };
 
   return (
@@ -99,7 +117,7 @@ export function EnergyConfiguration({ onConfigChange, onRunEstimator }: EnergyCo
               <Input
                 type="number"
                 value={solarArea}
-                onChange={(e) => setSolarArea(Number(e.target.value))}
+                onChange={(e) => setSolarArea(e.target.value === '' ? '' : Number(e.target.value))}
                 min={1}
                 step={1}
                 unit="m²"
@@ -116,7 +134,7 @@ export function EnergyConfiguration({ onConfigChange, onRunEstimator }: EnergyCo
               <Input
                 type="number"
                 value={solarEfficiency}
-                onChange={(e) => setSolarEfficiency(Number(e.target.value))}
+                onChange={(e) => setSolarEfficiency(e.target.value === '' ? '' : Number(e.target.value))}
                 min={0}
                 max={100}
                 step={0.1}
@@ -134,13 +152,13 @@ export function EnergyConfiguration({ onConfigChange, onRunEstimator }: EnergyCo
               <Input
                 type="number"
                 value={systemLossFactor}
-                onChange={(e) => setSystemLossFactor(Number(e.target.value))}
-                min={0}
-                max={1}
+                onChange={(e) => setSystemLossFactor(e.target.value === '' ? '' : Number(e.target.value))}
+                min={0.7}
+                max={0.9}
                 step={0.01}
               />
               <p className="text-xs text-gray-500 mt-1 font-mono">
-                Accounts for wiring, inverter losses (0.8-0.9)
+                Accounts for wiring, inverter losses (0.7-0.9)
               </p>
             </div>
           </div>
@@ -155,7 +173,7 @@ export function EnergyConfiguration({ onConfigChange, onRunEstimator }: EnergyCo
               <Input
                 type="number"
                 value={windDiameter}
-                onChange={(e) => setWindDiameter(Number(e.target.value))}
+                onChange={(e) => setWindDiameter(e.target.value === '' ? '' : Number(e.target.value))}
                 min={1}
                 step={0.1}
                 unit="m"
@@ -172,7 +190,7 @@ export function EnergyConfiguration({ onConfigChange, onRunEstimator }: EnergyCo
               <Input
                 type="number"
                 value={windEfficiency}
-                onChange={(e) => setWindEfficiency(Number(e.target.value))}
+                onChange={(e) => setWindEfficiency(e.target.value === '' ? '' : Number(e.target.value))}
                 min={0}
                 max={100}
                 step={0.1}
@@ -190,7 +208,7 @@ export function EnergyConfiguration({ onConfigChange, onRunEstimator }: EnergyCo
               <Input
                 type="number"
                 value={hubHeight}
-                onChange={(e) => setHubHeight(Number(e.target.value))}
+                onChange={(e) => setHubHeight(e.target.value === '' ? '' : Number(e.target.value))}
                 min={1}
                 step={1}
                 unit="m"
@@ -207,7 +225,7 @@ export function EnergyConfiguration({ onConfigChange, onRunEstimator }: EnergyCo
               <Input
                 type="number"
                 value={ratedPower}
-                onChange={(e) => setRatedPower(Number(e.target.value))}
+                onChange={(e) => setRatedPower(e.target.value === '' ? '' : Number(e.target.value))}
                 min={0.1}
                 step={0.1}
                 unit="kW"
@@ -224,7 +242,7 @@ export function EnergyConfiguration({ onConfigChange, onRunEstimator }: EnergyCo
               <Input
                 type="number"
                 value={capacityFactor}
-                onChange={(e) => setCapacityFactor(Number(e.target.value))}
+                onChange={(e) => setCapacityFactor(e.target.value === '' ? '' : Number(e.target.value))}
                 min={0}
                 max={1}
                 step={0.01}
@@ -241,7 +259,7 @@ export function EnergyConfiguration({ onConfigChange, onRunEstimator }: EnergyCo
           <Button
             variant="primary"
             onClick={handleSubmit}
-            className="w-full"
+            className="w-full bg-green-500 hover:bg-green-600 text-dark border-2 border-black"
           >
             <span className="material-symbols-outlined text-base align-middle mr-2">
               play_arrow

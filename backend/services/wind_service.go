@@ -191,10 +191,10 @@ func (w *windService) CalculateWindEnergy(ctx context.Context, req WindEnergyReq
 			ShutdownSpeed:     shutdownSpeed,
 			HubHeight:         config.HubHeight,
 			RotorDiameter:     config.RotorDiameter,
-			DataSource:        "NASA POWER",
+			DataSource:        "Open-Meteo",
 			DataTimestamp:     time.Now().Format(time.RFC3339),
 		},
-		DataSource:    "NASA POWER",
+		DataSource:    "Open-Meteo",
 		DataTimestamp: time.Now(),
 	}
 

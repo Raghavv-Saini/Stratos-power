@@ -1,11 +1,72 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Badge, MetricCard } from '@/components/ui';
 import { SensorTable } from '@/components/SensorTable';
 import { LineChart } from '@/components/charts/LineChart';
 import { Terminal } from '@/components/Terminal';
+import type { EnergyEstimate } from '@/types/energy';
 
 export default function AnalysisPage() {
+  const router = useRouter();
+  const [energyData, setEnergyData] = useState<EnergyEstimate | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    // Load data from sessionStorage
+    const storedData = sessionStorage.getItem('energyEstimate');
+
+    if (storedData) {
+      setEnergyData(JSON.parse(storedData));
+    }
+    
+    setIsLoading(false);
+  }, []);
+
+  // If no data, show message to run estimator
+  if (!isLoading && !energyData) {
+    return (
+      <div className="min-h-screen bg-background grid-bg flex items-center justify-center p-6">
+        <div className="bg-surface-container-high border-2 border-black hard-shadow p-8 max-w-md">
+          <div className="text-center">
+            <span className="material-symbols-outlined text-primary text-6xl mb-4 block">
+              info
+            </span>
+            <h2 className="text-xl font-bold text-light font-space-grotesk mb-3">
+              NO DATA AVAILABLE
+            </h2>
+            <p className="text-gray-400 font-mono text-sm mb-6">
+              Please run the energy estimator from the home page first.
+            </p>
+            <button
+              onClick={() => router.push('/')}
+              className="bg-primary text-black px-6 py-3 font-bold uppercase border-2 border-black hard-shadow"
+            >
+              Go to Home
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background grid-bg flex items-center justify-center">
+        <div className="text-center">
+          <span className="material-symbols-outlined text-primary text-6xl animate-spin block mb-4">
+            progress_activity
+          </span>
+          <p className="text-primary font-mono text-sm">Loading analysis...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const solar = energyData!.solar;
+  const wind = energyData!.wind;
+
   return (
     <div className="min-h-screen bg-background grid-bg">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
@@ -19,26 +80,26 @@ export default function AnalysisPage() {
               <span className="italic text-primary-container"> Analysis</span>
             </h1>
             <p className="font-label text-sm text-on-surface-variant uppercase tracking-wider">
-              Real-time performance monitoring
+              Energy performance monitoring
             </p>
           </div>
           
           <div className="flex flex-wrap items-center gap-4">
             <div className="bg-surface-container-high border-2 border-primary-container hard-shadow-primary px-4 py-2">
               <p className="font-label text-xs text-on-surface-variant uppercase tracking-wider mb-1">
-                Sample Rate
+                Solar Irradiance
               </p>
               <p className="font-headline font-bold text-xl text-primary-container">
-                2.4ms
+                {solar.irradiance.toFixed(1)} kWh/m²
               </p>
             </div>
             
             <div className="bg-surface-container-high border-2 border-[#00daf3] shadow-[4px_4px_0px_0px_#00daf3] px-4 py-2">
               <p className="font-label text-xs text-on-surface-variant uppercase tracking-wider mb-1">
-                Signal Strength
+                Wind Speed
               </p>
               <p className="font-headline font-bold text-xl text-[#00daf3]">
-                98.2%
+                {wind.avg_wind_speed.toFixed(1)} m/s
               </p>
             </div>
           </div>
@@ -55,14 +116,14 @@ export default function AnalysisPage() {
           {/* Side Cards - 4 columns */}
           <div className="lg:col-span-4 space-y-6">
             
-            {/* Load Distribution Card */}
+            {/* Energy Output Card */}
             <div className="bg-surface-container-high border-2 border-secondary-container hard-shadow p-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-headline font-black text-lg text-on-surface uppercase tracking-tight">
-                  Load Distribution
+                  Daily Output
                 </h3>
                 <span className="material-symbols-outlined text-secondary-container text-2xl">
-                  pie_chart
+                  bolt
                 </span>
               </div>
               
@@ -70,65 +131,89 @@ export default function AnalysisPage() {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-label text-xs text-on-surface-variant uppercase tracking-wider">
-                      Residential
+                      Solar
                     </span>
                     <span className="font-headline text-sm text-secondary-container font-bold">
-                      64%
+                      {solar.daily_output.toFixed(1)} kWh
                     </span>
                   </div>
                   <div className="w-full h-2 bg-surface-container-lowest border-2 border-outline overflow-hidden">
-                    <div className="h-full bg-secondary-container" style={{ width: '64%' }} />
+                    <div 
+                      className="h-full bg-secondary-container" 
+                      style={{ width: `${Math.min((solar.daily_output / (solar.daily_output + wind.daily_output)) * 100, 100)}%` }} 
+                    />
                   </div>
                 </div>
                 
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-label text-xs text-on-surface-variant uppercase tracking-wider">
-                      Industrial
+                      Wind
                     </span>
                     <span className="font-headline text-sm text-secondary-container font-bold">
-                      28%
+                      {wind.daily_output.toFixed(1)} kWh
                     </span>
                   </div>
                   <div className="w-full h-2 bg-surface-container-lowest border-2 border-outline overflow-hidden">
-                    <div className="h-full bg-secondary-container" style={{ width: '28%' }} />
+                    <div 
+                      className="h-full bg-secondary-container" 
+                      style={{ width: `${Math.min((wind.daily_output / (solar.daily_output + wind.daily_output)) * 100, 100)}%` }} 
+                    />
                   </div>
                 </div>
                 
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-label text-xs text-on-surface-variant uppercase tracking-wider">
-                      Commercial
+                      Total
                     </span>
                     <span className="font-headline text-sm text-secondary-container font-bold">
-                      8%
+                      {(solar.daily_output + wind.daily_output).toFixed(1)} kWh
                     </span>
                   </div>
                   <div className="w-full h-2 bg-surface-container-lowest border-2 border-outline overflow-hidden">
-                    <div className="h-full bg-secondary-container" style={{ width: '8%' }} />
+                    <div className="h-full bg-secondary-container" style={{ width: '100%' }} />
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Active Faults Card */}
+            {/* System Status Card */}
             <div className="bg-surface-container-high border-2 border-secondary-container hard-shadow p-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-headline font-black text-lg text-on-surface uppercase tracking-tight">
-                  Active Faults
+                  System Status
                 </h3>
                 <span className="material-symbols-outlined text-secondary-container text-2xl">
-                  warning
+                  check_circle
                 </span>
               </div>
               
-              <div className="text-center py-6">
-                <p className="font-headline font-black text-5xl text-primary-container mb-2">
-                  0
-                </p>
-                <p className="font-label text-sm text-on-surface-variant uppercase tracking-wider">
-                  All systems nominal
-                </p>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-label text-xs text-on-surface-variant uppercase tracking-wider">
+                    Solar Confidence
+                  </span>
+                  <Badge variant="active">
+                    {energyData!.data_quality.solar_confidence_level}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-label text-xs text-on-surface-variant uppercase tracking-wider">
+                    Wind Confidence
+                  </span>
+                  <Badge variant="active">
+                    {energyData!.data_quality.wind_confidence_level}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-label text-xs text-on-surface-variant uppercase tracking-wider">
+                    Weather Data
+                  </span>
+                  <Badge variant={energyData!.data_quality.weather_data_available ? "active" : "inactive"}>
+                    {energyData!.data_quality.weather_data_available ? 'Available' : 'Unavailable'}
+                  </Badge>
+                </div>
               </div>
             </div>
 
@@ -138,16 +223,16 @@ export default function AnalysisPage() {
         {/* Dual Line Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <LineChart 
-            title="Solar Irradiance"
-            currentValue="842"
-            unit="W/m²"
+            title="Solar Output"
+            currentValue={solar.daily_output.toFixed(1)}
+            unit="kWh/day"
             color="secondary"
           />
           
           <LineChart 
-            title="Wind Velocity"
-            currentValue="18.5"
-            unit="m/s"
+            title="Wind Output"
+            currentValue={wind.daily_output.toFixed(1)}
+            unit="kWh/day"
             color="tertiary"
           />
         </div>

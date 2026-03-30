@@ -52,10 +52,22 @@ type nasaPowerResponse struct {
 // nrelResponse represents the API response from NREL Solar Resource Data
 type nrelResponse struct {
 	Outputs struct {
-		Avg struct {
-			Annual float64 `json:"annual"`
-		} `json:"avg_ghi"`
+		AvgGHI json.RawMessage `json:"avg_ghi"` // Parse manually to handle different types
 	} `json:"outputs"`
+}
+
+// nrelAvgGHI represents the avg_ghi object structure
+type nrelAvgGHI struct {
+	Annual  float64            `json:"annual"`
+	Monthly map[string]float64 `json:"monthly"`
+}
+
+// openMeteoResponse represents the API response from Open-Meteo
+type openMeteoResponse struct {
+	Hourly struct {
+		Time               []string  `json:"time"`
+		ShortwaveRadiation []float64 `json:"shortwave_radiation"`
+	} `json:"hourly"`
 }
 
 // NewSolarDataService creates a new solar data service instance
@@ -147,11 +159,13 @@ func (s *solarDataService) fetchWithRetry(ctx context.Context, coords models.Coo
 	return 0, fmt.Errorf("failed to fetch solar data after %d attempts: %w", maxRetries, lastErr)
 }
 
-// fetchSolarData makes the actual API request to NREL
+// fetchSolarData makes the actual API request to NREL or Open-Meteo
 func (s *solarDataService) fetchSolarData(ctx context.Context, coords models.Coordinates) (float64, error) {
-	// Check if using NREL or NASA POWER based on URL
+	// Check if using NREL, NASA POWER, or Open-Meteo based on URL
 	if strings.Contains(s.apiURL, "nrel.gov") {
 		return s.fetchNRELData(ctx, coords)
+	} else if strings.Contains(s.apiURL, "open-meteo.com") {
+		return s.fetchOpenMeteoData(ctx, coords)
 	}
 	return s.fetchNASAPowerData(ctx, coords)
 }
@@ -168,6 +182,9 @@ func (s *solarDataService) fetchNRELData(ctx context.Context, coords models.Coor
 	if err != nil {
 		return 0, fmt.Errorf("failed to create NREL API request: %w", err)
 	}
+
+	// Add User-Agent header (required by NREL API)
+	req.Header.Set("User-Agent", "StratosPower/1.0")
 
 	// Execute request
 	resp, err := s.httpClient.Do(req)
@@ -187,8 +204,25 @@ func (s *solarDataService) fetchNRELData(ctx context.Context, coords models.Coor
 		return 0, fmt.Errorf("failed to parse NREL API response: %w", err)
 	}
 
-	// Extract annual average GHI
-	avgIrradiance := apiResp.Outputs.Avg.Annual
+	// Parse avg_ghi - it might be a string or an object
+	var avgGHI nrelAvgGHI
+	if err := json.Unmarshal(apiResp.Outputs.AvgGHI, &avgGHI); err != nil {
+		// If it fails, try to parse as a string
+		var strValue string
+		if err2 := json.Unmarshal(apiResp.Outputs.AvgGHI, &strValue); err2 == nil {
+			// It's a string, try to parse it as a float
+			var parsed float64
+			if _, err3 := fmt.Sscanf(strValue, "%f", &parsed); err3 == nil {
+				avgGHI.Annual = parsed
+			} else {
+				return 0, fmt.Errorf("failed to parse avg_ghi string value: %s", strValue)
+			}
+		} else {
+			return 0, fmt.Errorf("failed to parse avg_ghi: %w", err)
+		}
+	}
+
+	avgIrradiance := avgGHI.Annual
 
 	if avgIrradiance <= 0 {
 		return 0, fmt.Errorf("no valid solar irradiance data for location")
@@ -200,6 +234,76 @@ func (s *solarDataService) fetchNRELData(ctx context.Context, coords models.Coor
 	}
 
 	return avgIrradiance, nil
+}
+
+// fetchOpenMeteoData fetches data from Open-Meteo API (free, no API key needed)
+func (s *solarDataService) fetchOpenMeteoData(ctx context.Context, coords models.Coordinates) (float64, error) {
+	// Open-Meteo Forecast API - get current solar radiation and 7-day history
+	// Returns shortwave radiation in W/m²
+	url := fmt.Sprintf("https://api.open-meteo.com/v1/forecast?latitude=%.6f&longitude=%.6f&current=shortwave_radiation&hourly=shortwave_radiation&past_days=7",
+		coords.Latitude, coords.Longitude)
+
+	// Create HTTP request with context
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	if err != nil {
+		return 0, fmt.Errorf("failed to create Open-Meteo API request: %w", err)
+	}
+
+	// Add User-Agent header
+	req.Header.Set("User-Agent", "StratosPower/1.0")
+
+	// Execute request
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return 0, fmt.Errorf("Open-Meteo API request failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	// Check HTTP status
+	if resp.StatusCode != http.StatusOK {
+		return 0, fmt.Errorf("Open-Meteo API returned status %d", resp.StatusCode)
+	}
+
+	// Parse response
+	var apiResp openMeteoResponse
+	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
+		return 0, fmt.Errorf("failed to parse Open-Meteo API response: %w", err)
+	}
+
+	// Calculate average daily irradiance from hourly data (last 7 days)
+	// Convert W/m² to kWh/m²/day
+	if len(apiResp.Hourly.ShortwaveRadiation) == 0 {
+		return 0, fmt.Errorf("no solar radiation data available for location")
+	}
+
+	// Sum all hourly values and convert to daily average
+	var totalRadiation float64
+	var validHours int
+	for _, radiation := range apiResp.Hourly.ShortwaveRadiation {
+		if radiation >= 0 { // Filter out invalid values
+			totalRadiation += radiation
+			validHours++
+		}
+	}
+
+	if validHours == 0 {
+		return 0, fmt.Errorf("no valid solar radiation data for location")
+	}
+
+	// Average hourly radiation in W/m²
+	avgHourlyRadiation := totalRadiation / float64(validHours)
+
+	// Convert to kWh/m²/day
+	// Average over 24 hours, accounting for nighttime (no radiation)
+	// Typical daylight is ~12 hours, so multiply by 12 and divide by 1000
+	avgDailyIrradiance := (avgHourlyRadiation * 12) / 1000
+
+	// Validate result is reasonable (0-12 kWh/m²/day)
+	if avgDailyIrradiance < 0 || avgDailyIrradiance > 12 {
+		return 0, fmt.Errorf("invalid solar irradiance value: %.2f kWh/m²/day", avgDailyIrradiance)
+	}
+
+	return avgDailyIrradiance, nil
 }
 
 // fetchNASAPowerData makes the actual API request to NASA POWER

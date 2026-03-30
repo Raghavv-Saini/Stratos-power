@@ -98,12 +98,12 @@ func ValidateROIParameters(cost, rate float64) error {
 }
 
 // ValidateSystemLossFactor validates solar system loss factor
-// Must be between 0.70 and 0.80
+// Must be between 0.7 and 0.9
 func ValidateSystemLossFactor(factor float64) error {
-	if factor < 0.70 || factor > 0.80 {
+	if factor < 0.7 || factor > 0.9 {
 		return &ValidationError{
 			Field:   "system_loss_factor",
-			Message: fmt.Sprintf("must be between 0.70 and 0.80, got %.2f", factor),
+			Message: fmt.Sprintf("must be between 0.7 and 0.9, got %.2f", factor),
 		}
 	}
 	return nil

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { EnergyConfiguration } from '@/components/EnergyConfiguration';
@@ -52,6 +52,22 @@ export default function Home() {
   // Fetch energy estimate when params are set
   const { data: energyData, isLoading, error } = useEnergyEstimate(apiParams);
 
+  // Log API state changes
+  useEffect(() => {
+    if (apiParams) {
+      console.log('API params set, fetching data...');
+    }
+    if (isLoading) {
+      console.log('Loading energy data...');
+    }
+    if (error) {
+      console.error('Error fetching energy data:', error);
+    }
+    if (energyData) {
+      console.log('Energy data loaded:', energyData);
+    }
+  }, [apiParams, isLoading, error, energyData]);
+
   const handleLocationSelect = (lat: number, lng: number, address: string) => {
     setSelectedLocation({ lat, lng, address });
   };
@@ -67,10 +83,13 @@ export default function Home() {
       return;
     }
 
+    // solarConfig and windConfig are guaranteed to be set by EnergyConfiguration
+    // before this function is called
     if (!solarConfig || !windConfig) {
-      alert('Please configure solar and wind parameters');
-      return;
+      return; // Should never happen, but safety check
     }
+
+    console.log('Running estimator with:', { selectedLocation, solarConfig, windConfig });
 
     // Build API parameters
     const params: EnergyEstimateParams = {
@@ -86,22 +105,27 @@ export default function Home() {
       wind_capacity_factor: windConfig.capacityFactor,
     };
 
+    console.log('API params:', params);
     setApiParams(params);
   };
 
-  // Navigate to results when data is loaded
-  if (energyData && !isLoading) {
-    // Store data in sessionStorage for Results page
-    sessionStorage.setItem('energyEstimate', JSON.stringify(energyData));
-    sessionStorage.setItem('location', JSON.stringify(selectedLocation));
-    router.push('/results');
-  }
+  // Navigate to results when data is loaded - use useEffect to avoid render issues
+  useEffect(() => {
+    if (energyData && !isLoading) {
+      console.log('Energy data received:', energyData);
+      // Store data in sessionStorage for Results page
+      sessionStorage.setItem('energyEstimate', JSON.stringify(energyData));
+      sessionStorage.setItem('location', JSON.stringify(selectedLocation));
+      console.log('Navigating to results page...');
+      router.push('/results');
+    }
+  }, [energyData, isLoading, selectedLocation, router]);
 
   return (
-    <div className="flex flex-col lg:flex-row h-[calc(100vh-4rem)]">
+    <div className="flex flex-col lg:flex-row min-h-screen">
       
       {/* Left Sidebar - Configuration */}
-      <div className="w-full lg:w-96 bg-surface-container border-r-2 border-black overflow-y-auto">
+      <div className="w-full lg:w-96 bg-surface-container border-r-2 border-black">
         <div className="p-6">
           <div className="mb-6">
             <div className="flex items-center gap-2 mb-4">
@@ -121,7 +145,7 @@ export default function Home() {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col">
         
         {/* Location Search Section */}
         <div className="p-6 bg-surface-container border-b-2 border-black">
@@ -139,9 +163,10 @@ export default function Home() {
           />
         </div>
 
-        {/* Interactive Map */}
-        <div className="flex-1 p-6 bg-dark">
+        {/* Interactive Map - Larger fixed height */}
+        <div className="h-[700px] p-6 bg-dark flex-shrink-0 relative z-0">
           <InteractiveMap
+            key={selectedLocation ? `${selectedLocation.lat}-${selectedLocation.lng}` : 'default'}
             center={selectedLocation ? { lat: selectedLocation.lat, lng: selectedLocation.lng } : undefined}
             zoom={selectedLocation ? 13 : 10}
             onLocationSelect={handleLocationSelect}
@@ -196,12 +221,13 @@ export default function Home() {
           </div>
         )}
 
-        {/* Metrics Grid */}
-        {!isLoading && !error && (
-          <div className="p-6 bg-surface-container border-t-2 border-black">
-            <MetricsGrid />
-          </div>
-        )}
+        {/* Metrics Grid - Always visible, shows zeros initially */}
+        <div className="p-6 bg-surface-container border-t-2 border-black pb-12">
+          <MetricsGrid 
+            solarOutput={energyData?.solar.monthly_output || 0}
+            windOutput={energyData?.wind.monthly_output || 0}
+          />
+        </div>
 
       </div>
 

@@ -15,19 +15,23 @@ func NewRecommendationService() *RecommendationService {
 	return &RecommendationService{}
 }
 
-// GenerateRecommendation evaluates solar and wind viability and generates a recommendation
-// Solar is viable when irradiance > 4.5 kWh/m²/day
-// Wind is viable when average wind speed > 6 m/s
+// GenerateRecommendation evaluates solar and wind viability based on yearly energy output
+// Solar is viable when annual output > 1500 kWh/year (enough to offset typical household usage)
+// Wind is viable when annual output > 1000 kWh/year
 func (s *RecommendationService) GenerateRecommendation(ctx context.Context, solar models.SolarEstimate, wind models.WindEstimate) (*models.Recommendation, error) {
-	// Define viability thresholds
+	// Define viability thresholds based on annual energy output
 	const (
-		solarIrradianceThreshold = 4.5 // kWh/m²/day
-		windSpeedThreshold       = 6.0 // m/s
+		solarAnnualThreshold = 1500.0 // kWh/year - minimum viable solar output
+		windAnnualThreshold  = 1000.0 // kWh/year - minimum viable wind output
 	)
 
-	// Evaluate viability
-	solarViable := solar.Irradiance > solarIrradianceThreshold
-	windViable := wind.AvgWindSpeed > windSpeedThreshold
+	// Calculate annual output (monthly * 12)
+	solarAnnual := solar.MonthlyOutput * 12
+	windAnnual := wind.MonthlyOutput * 12
+
+	// Evaluate viability based on annual output
+	solarViable := solarAnnual > solarAnnualThreshold
+	windViable := windAnnual > windAnnualThreshold
 
 	// Generate recommendation based on viability
 	recommendation := &models.Recommendation{}
@@ -37,40 +41,40 @@ func (s *RecommendationService) GenerateRecommendation(ctx context.Context, sola
 		recommendation.Type = "hybrid"
 		recommendation.Reasoning = fmt.Sprintf(
 			"Both solar and wind resources are viable at this location. "+
-				"Solar irradiance (%.2f kWh/m²/day) exceeds the threshold of %.1f kWh/m²/day, "+
-				"and average wind speed (%.2f m/s) exceeds the threshold of %.1f m/s. "+
+				"Solar annual output (%.0f kWh/year) exceeds the threshold of %.0f kWh/year, "+
+				"and wind annual output (%.0f kWh/year) exceeds the threshold of %.0f kWh/year. "+
 				"A hybrid system combining both technologies is recommended for maximum energy production and reliability.",
-			solar.Irradiance, solarIrradianceThreshold, wind.AvgWindSpeed, windSpeedThreshold,
+			solarAnnual, solarAnnualThreshold, windAnnual, windAnnualThreshold,
 		)
 
 	case solarViable && !windViable:
 		recommendation.Type = "solar"
 		recommendation.Reasoning = fmt.Sprintf(
 			"Solar energy is the recommended option for this location. "+
-				"Solar irradiance (%.2f kWh/m²/day) exceeds the threshold of %.1f kWh/m²/day, "+
-				"while average wind speed (%.2f m/s) is below the threshold of %.1f m/s. "+
+				"Solar annual output (%.0f kWh/year) exceeds the threshold of %.0f kWh/year, "+
+				"while wind annual output (%.0f kWh/year) is below the threshold of %.0f kWh/year. "+
 				"A solar-only installation would be most cost-effective.",
-			solar.Irradiance, solarIrradianceThreshold, wind.AvgWindSpeed, windSpeedThreshold,
+			solarAnnual, solarAnnualThreshold, windAnnual, windAnnualThreshold,
 		)
 
 	case !solarViable && windViable:
 		recommendation.Type = "wind"
 		recommendation.Reasoning = fmt.Sprintf(
 			"Wind energy is the recommended option for this location. "+
-				"Average wind speed (%.2f m/s) exceeds the threshold of %.1f m/s, "+
-				"while solar irradiance (%.2f kWh/m²/day) is below the threshold of %.1f kWh/m²/day. "+
+				"Wind annual output (%.0f kWh/year) exceeds the threshold of %.0f kWh/year, "+
+				"while solar annual output (%.0f kWh/year) is below the threshold of %.0f kWh/year. "+
 				"A wind-only installation would be most cost-effective.",
-			wind.AvgWindSpeed, windSpeedThreshold, solar.Irradiance, solarIrradianceThreshold,
+			windAnnual, windAnnualThreshold, solarAnnual, solarAnnualThreshold,
 		)
 
 	default: // neither viable
 		recommendation.Type = "none"
 		recommendation.Reasoning = fmt.Sprintf(
 			"Renewable energy installation is not recommended for this location. "+
-				"Solar irradiance (%.2f kWh/m²/day) is below the threshold of %.1f kWh/m²/day, "+
-				"and average wind speed (%.2f m/s) is below the threshold of %.1f m/s. "+
+				"Solar annual output (%.0f kWh/year) is below the threshold of %.0f kWh/year, "+
+				"and wind annual output (%.0f kWh/year) is below the threshold of %.0f kWh/year. "+
 				"The energy output would likely not justify the installation costs.",
-			solar.Irradiance, solarIrradianceThreshold, wind.AvgWindSpeed, windSpeedThreshold,
+			solarAnnual, solarAnnualThreshold, windAnnual, windAnnualThreshold,
 		)
 	}
 

@@ -27,11 +27,11 @@ interface VisualizationDashboardProps {
 }
 
 export function VisualizationDashboard({
-  solarDaily,
-  solarMonthly,
-  windDaily,
-  windMonthly,
-  monthlyForecast,
+  solarDaily = 0,
+  solarMonthly = 0,
+  windDaily = 0,
+  windMonthly = 0,
+  monthlyForecast = [],
   solarOptimization,
   windOptimization,
 }: VisualizationDashboardProps) {

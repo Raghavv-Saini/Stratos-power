@@ -132,10 +132,10 @@ func (s *solarService) CalculateSolarEnergy(ctx context.Context, req SolarEnergy
 			UncertaintyFactor: uncertaintyFactor,
 			PanelEfficiency:   config.Efficiency,
 			PanelArea:         config.PanelArea,
-			DataSource:        "NASA POWER",
+			DataSource:        "Open-Meteo",
 			DataTimestamp:     time.Now().Format(time.RFC3339),
 		},
-		DataSource:    "NASA POWER",
+		DataSource:    "Open-Meteo",
 		DataTimestamp: time.Now(),
 	}
 
