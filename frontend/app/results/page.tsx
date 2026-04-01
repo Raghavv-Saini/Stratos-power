@@ -105,7 +105,7 @@ export default function ResultsPage() {
                 </div>
               </div>
               <Button
-                variant="secondary"
+                variant="primary"
                 onClick={() => router.push('/')}
               >
                 <span className="material-symbols-outlined text-base align-middle mr-2">

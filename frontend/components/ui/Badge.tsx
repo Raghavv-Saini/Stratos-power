@@ -17,7 +17,7 @@ export function Badge({
   
   const variantClasses = {
     live: 'bg-primary-container text-black border-black',
-    active: 'bg-primary-container text-black border-black',
+    active: 'bg-primary-container text-black border-primary-container',
     nominal: 'bg-surface-container-high text-on-surface border-outline',
     warning: 'bg-secondary-container text-black border-black',
     error: 'bg-error-container text-error border-error',

@@ -55,25 +55,7 @@ export function Navigation() {
 
           {/* Right Side Actions */}
           <div className="flex items-center space-x-2">
-            <Button variant="icon" className="hidden md:inline-flex">
-              <span className="material-symbols-outlined">notifications</span>
-            </Button>
-            <Button variant="icon" className="hidden md:inline-flex">
-              <span className="material-symbols-outlined">settings</span>
-            </Button>
-            <Button variant="primary" className="hidden md:inline-flex">
-              Connect Grid
-            </Button>
-            
-            {/* Mobile: Show only icons */}
-            <div className="flex md:hidden items-center space-x-2">
-              <Button variant="icon">
-                <span className="material-symbols-outlined">notifications</span>
-              </Button>
-              <Button variant="icon">
-                <span className="material-symbols-outlined">settings</span>
-              </Button>
-            </div>
+            {/* Removed notification and settings icons */}
           </div>
         </div>
       </div>

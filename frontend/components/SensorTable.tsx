@@ -31,9 +31,10 @@ export function SensorTable() {
           <h3 className="font-headline font-black text-xl text-on-surface uppercase tracking-tight">
             Real-Time Sensor Telemetry
           </h3>
-          <Badge variant="live" animated>
+          <span className="inline-flex items-center gap-1 px-2 py-1 font-label text-xs font-bold uppercase tracking-wider border-2 bg-primary-container text-white border-primary-container pulse-glow">
+            <span className="w-2 h-2 rounded-full bg-white"></span>
             Live Data
-          </Badge>
+          </span>
         </div>
         <span className="material-symbols-outlined text-primary-container text-2xl">
           sensors
